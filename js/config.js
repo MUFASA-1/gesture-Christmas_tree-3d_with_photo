@@ -20,7 +20,7 @@ export const CONFIG = {
     quality: {
         high:   { count: 2600, dustCount: 3600, snowCount: 1200, pixelRatio: 2 },
         medium: { count: 2000, dustCount: 2600, snowCount: 900,  pixelRatio: 2 },
-        low:    { count: 1400,  dustCount: 1600,  snowCount: 600,  pixelRatio: 1.5 },
+        low:    { count: 1400, dustCount: 1600, snowCount: 600,  pixelRatio: 1.5 },
     },
 
     particles: {
@@ -67,6 +67,24 @@ export const CONFIG = {
         minHandSize: 0.02,         // 手太小（太远）时忽略，避免抖动
     },
 };
+
+/**
+ * 风格预设：用 URL 参数切换整棵树的配色，?style=pink / anime / ice，不带参数为经典金绿。
+ * gold = 装饰球+相框，green = 树身方块，red = 点缀球，bg/fog = 背景。
+ */
+const STYLE_PRESETS = {
+    pink:  { bg: 0x2b0a1e, fog: 0x2b0a1e, champagneGold: 0xffb7d5, deepGreen: 0x7a1f4d, accentRed: 0xff5c8a },
+    anime: { bg: 0x9fd8ef, fog: 0x9fd8ef, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81 },
+    ice:   { bg: 0x04101f, fog: 0x04101f, champagneGold: 0xdfe9ff, deepGreen: 0x0d3b4c, accentRed: 0x6fd3ff },
+};
+
+(function applyStyle() {
+    const name = new URLSearchParams(location.search).get('style');
+    if (name && Object.prototype.hasOwnProperty.call(STYLE_PRESETS, name)) {
+        Object.assign(CONFIG.colors, STYLE_PRESETS[name]);
+        CONFIG.activeStyle = name;
+    }
+})();
 
 /** 运行时状态，模块之间共享读写。 */
 export const STATE = {
