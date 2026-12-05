@@ -74,7 +74,7 @@ export const CONFIG = {
  */
 const STYLE_PRESETS = {
     pink:  { bg: 0x2b0a1e, fog: 0x2b0a1e, champagneGold: 0xffb7d5, deepGreen: 0x7a1f4d, accentRed: 0xff5c8a },
-    anime: { bg: 0x9fd8ef, fog: 0x9fd8ef, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81 },
+    anime: { bg: 0x2b4a73, fog: 0x2b4a73, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81 },
     ice:   { bg: 0x04101f, fog: 0x04101f, champagneGold: 0xdfe9ff, deepGreen: 0x0d3b4c, accentRed: 0x6fd3ff },
 };
 
