@@ -123,6 +123,17 @@ function drawGreeting(ctx) {
 
     for (const label of panel.querySelectorAll('h1, p:not([hidden])')) {
         const style = getComputedStyle(label);
+        if (label.id === 'christmas-countdown') {
+            const badge = label.getBoundingClientRect();
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(badge.x, badge.y, badge.width, badge.height, 12);
+            ctx.fillStyle = style.backgroundColor;
+            ctx.fill();
+            ctx.strokeStyle = style.borderColor;
+            ctx.stroke();
+            ctx.restore();
+        }
         ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
         ctx.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
         ctx.textAlign = 'center';

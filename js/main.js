@@ -13,6 +13,7 @@ import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { initOpening, updateOpening, showCard } from './opening.js';
 import { initAtmosphere, updateAtmosphere } from './atmosphere.js';
+import { initCountdown } from './countdown.js';
 import { updateFloatingPhotos } from './floating-photos.js';
 import { particleSystem } from './particle.js';
 
@@ -33,6 +34,7 @@ function boot() {
     initAtmosphere();
     initPhotos();
     initUI();
+    initCountdown();
     initOpening(loadInitialPhotos());
     initPhotoClicks(showCard);
 

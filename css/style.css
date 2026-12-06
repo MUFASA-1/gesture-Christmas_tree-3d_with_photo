@@ -706,3 +706,19 @@ body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-r
         transition: none !important;
     }
 }
+
+#greeting #christmas-countdown {
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100%;
+    margin: 9px auto 0;
+    padding: 4px 10px;
+    border: 1px solid rgba(249, 214, 143, .38);
+    border-radius: 999px;
+    background: rgba(19, 14, 29, .54);
+    color: #f8dda9;
+    font: 400 clamp(11px, 2.2vw, 13px)/1.25 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .025em;
+    white-space: nowrap;
+}
