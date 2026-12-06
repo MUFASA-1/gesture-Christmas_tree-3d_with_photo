@@ -240,6 +240,7 @@ export function createCardTree() {
     for (const child of [...scene.children, ...mainGroup.children]) {
         if (child.isLight) cardScene.add(child.clone());
     }
+    cardScene.fog = scene.fog;
     const cardStar = star.clone();
     cardStar.rotation.set(0, 0, 0);
     cardStar.visible = true;
@@ -253,6 +254,14 @@ export function createCardTree() {
     const matrix = new THREE.Matrix4();
     const scale = new THREE.Vector3();
     for (const particle of particleSystem) {
+        if (particle.type === 'PHOTO') {
+            const photo = particle.mesh.clone();
+            photo.position.copy(particle.posTree);
+            photo.scale.setScalar(particle.baseScale);
+            photo.lookAt(0, photo.position.y, 0);
+            photo.rotateY(Math.PI);
+            cardScene.add(photo);
+        }
         if (particle.isDust || !particle.instanced) continue;
         const { mesh, index } = particle.instanced;
         if (!meshes.has(mesh)) {

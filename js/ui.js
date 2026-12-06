@@ -1,7 +1,7 @@
 /**
  * 界面：加载遮罩、上传按钮、首次引导、保存图片、快捷键、状态条。
  */
-import { STATE } from './config.js';
+import { CONFIG, STATE } from './config.js';
 import { handleImageUpload } from './photos.js';
 import { saveImage } from './capture.js';
 import { isDemoMode } from './demo.js';
@@ -20,7 +20,7 @@ export function initUI() {
         element.textContent = line;
         element.hidden = !line;
     }
-    document.getElementById('greeting').hidden = !greeting.to && !greeting.message;
+    document.body.dataset.style = CONFIG.activeStyle ?? 'classic';
 
     statusEl = document.getElementById('status-info');
     debugEl = document.getElementById('debug-info');

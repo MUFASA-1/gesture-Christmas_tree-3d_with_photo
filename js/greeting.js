@@ -17,6 +17,6 @@ function readLine(key, limit) {
 const name = readLine('to', 12);
 export const greeting = {
     name,
-    to: name ? `To ${name}` : '',
+    to: name ? `to ${name}` : '',
     message: readLine('msg', 30),
 };

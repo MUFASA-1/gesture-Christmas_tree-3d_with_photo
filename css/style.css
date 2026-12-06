@@ -67,22 +67,6 @@ body {
     transition: opacity 0.5s ease;
 }
 
-h1 {
-    color: #fceea7;
-    font-size: clamp(28px, 6vw, 56px);
-    margin: 0;
-    font-weight: 400;
-    letter-spacing: 6px;
-    text-shadow: 0 0 50px rgba(252, 238, 167, 0.6);
-    background: linear-gradient(to bottom, #fff, #eebb66);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    font-family: 'Cinzel', 'Times New Roman', serif;
-    opacity: 0.9;
-    text-align: center;
-}
-
 /* ============ 控制按钮 ============ */
 .controls-wrapper {
     position: absolute;
@@ -361,41 +345,65 @@ input[type='file'] {
 }
 
 #greeting {
+    --title-size: min(8.5vw, 14vh);
+    --greeting-gold: #f9d68f;
+    --greeting-glow: #ffc46999;
     box-sizing: border-box;
-    max-width: min(calc(100vw - 24px), 44rem);
-    margin: clamp(6px, 1.2vh, 12px) auto 0;
-    padding: 6px 16px 8px;
-    border: 1px solid rgba(255, 219, 144, 0.45);
-    border-radius: 14px;
-    background-color: rgba(20, 13, 23, 0.78);
-    backdrop-filter: blur(4px);
-    color: #ffe4a3;
+    width: max-content;
+    max-width: 91vw;
+    padding: 0.08em 0.16em 0.14em;
+    border-radius: 12px;
+    color: #fff3dd;
     text-align: center;
-    text-shadow: 0 0 8px rgba(255, 192, 91, 0.55);
-    font-family: 'Cinzel', 'Times New Roman', serif;
+    font: 300 var(--title-size)/1.16 "Noto Serif SC", KaiTi, SimSun, serif;
+}
+
+body:is([data-style="pink"], [data-style="ice"]) #greeting {
+    background-color: #14101d20;
+}
+
+.greeting-heading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.10em;
+}
+
+#greeting-title {
+    margin: 0;
+    color: var(--greeting-gold);
+    font: 400 1em/1.06 "Great Vibes", "Segoe Script", cursive;
+    white-space: nowrap;
+    text-shadow: 0 0 0.15em var(--greeting-glow);
+}
+
+.greeting-rule {
+    flex: 0 1 auto;
+    width: 1.82em;
+    height: 1px;
+    background-color: var(--greeting-gold);
 }
 
 #greeting p {
     margin: 0;
-    line-height: 1.25;
     overflow-wrap: anywhere;
 }
 
-#greeting-to {
-    font-size: clamp(18px, 3.6vw, 34px);
-    font-weight: 700;
-}
-
-#greeting-to.name-assembling {
-    opacity: 0;
-}
-
 #greeting-message {
-    font-size: clamp(14px, 2.4vw, 23px);
+    font-size: 0.45em;
+    letter-spacing: 0.065em;
 }
 
-#greeting-to:not([hidden]) + #greeting-message {
-    margin-top: 4px;
+#greeting-to {
+    color: #e0cbb4;
+    font-size: 0.30em;
+    letter-spacing: 0.055em;
+}
+
+#greeting-to.name-assembling { opacity: 0; }
+
+@media (max-height: 500px) {
+    #ui-layer { padding-top: 18px; }
 }
 
 .music-controls {
@@ -456,12 +464,6 @@ input[type='file'] {
     }
 }
 
-@media (max-width: 420px) {
-    #ui-layer:has(#greeting:not([hidden])) h1 {
-        letter-spacing: 2px;
-    }
-}
-
 #hand-cursor {
     position: fixed;
     z-index: 30;
@@ -501,7 +503,7 @@ input[type='file'] {
     position: fixed;
     z-index: 8;
     left: 74%;
-    top: 54%;
+    top: var(--card-center-y, 54%);
     transform: translate(-50%, -50%);
     padding: 3px;
     border: 1px solid #e7bb72;
@@ -513,19 +515,15 @@ input[type='file'] {
 #card-photo:not([hidden]) { animation: photo-reveal 1s ease-out both; }
 #card-photo img {
     display: block;
-    max-width: 42vw;
-    width: auto;
-    height: auto;
-    max-height: 48vh;
+    width: var(--card-photo-width, 42vw);
+    height: var(--card-photo-height, auto);
     object-fit: contain;
 }
 @keyframes photo-reveal { from { opacity: 0; } to { opacity: 1; } }
 .opening #onboarding,
 .opening #webcam-wrapper { visibility: hidden; }
-.opening-wait h1,
 .opening-wait #greeting { opacity: 0; }
 .opening #greeting { transition: opacity 1s ease; }
-.opening-wait:has(#greeting-to.name-assembling) #greeting { opacity: 0; }
 body.ui-hidden-all.opening #ui-layer { visibility: visible; opacity: 1; }
 body.ui-hidden-all.opening .controls-wrapper { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {

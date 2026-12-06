@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { greeting, splitGraphemes } from './greeting.js';
+import { glowTexture } from './utils.js';
 import { camera, scene } from './scene.js';
 
 const DURATION = 3;
@@ -75,7 +76,6 @@ export function finishNameIntro() {
     if (intro.points) {
         scene.remove(intro.points);
         intro.points.geometry.dispose();
-        intro.points.material.map.dispose();
         intro.points.material.dispose();
     }
     intro = null;
@@ -92,17 +92,18 @@ function measureTargets(label, glyphs) {
 }
 
 function startIntro(label) {
-    const characters = splitGraphemes(greeting.name);
+    const characters = splitGraphemes(greeting.to);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 48;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.font = `700 35px ${getComputedStyle(label).fontFamily}`;
+    const style = getComputedStyle(label);
+    ctx.font = `${style.fontWeight} 35px ${style.fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff';
 
     const perGlyph = CONFIG.activeQuality === 'medium' ? 28 : 42;
-    let offset = 'To '.length;
+    let offset = 0;
     let count = 0;
     const glyphs = characters.map((character, index) => {
         ctx.clearRect(0, 0, 48, 48);
@@ -115,9 +116,12 @@ function startIntro(label) {
             }
         }
         const total = Math.min(candidates.length, perGlyph);
-        const samples = Array.from({ length: total }, (_, i) => [
-            ...candidates[Math.floor(i * candidates.length / total)], count++,
-        ]);
+        const left = Math.min(...candidates.map(([x]) => x));
+        const right = Math.max(...candidates.map(([x]) => x));
+        const samples = Array.from({ length: total }, (_, i) => {
+            const [x, y] = candidates[Math.floor(i * candidates.length / total)];
+            return [0.08 + 0.84 * (x - left) / Math.max(1 / 48, right - left), y, count++];
+        });
         const glyph = {
             offset, length: character.length, samples, phase: index * 1.6,
             level: index / Math.max(1, characters.length - 1),
@@ -126,22 +130,13 @@ function startIntro(label) {
         return glyph;
     });
 
-    const glow = document.createElement('canvas');
-    glow.width = glow.height = 32;
-    const glowCtx = glow.getContext('2d');
-    const gradient = glowCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gradient.addColorStop(0, '#fff');
-    gradient.addColorStop(0.25, '#fff');
-    gradient.addColorStop(1, '#ffffff00');
-    glowCtx.fillStyle = gradient;
-    glowCtx.fillRect(0, 0, 32, 32);
-
     const geometry = new THREE.BufferGeometry();
     const attribute = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     geometry.setAttribute('position', attribute.setUsage(THREE.DynamicDrawUsage));
     const material = new THREE.PointsMaterial({
-        color: 0xffd982, map: new THREE.CanvasTexture(glow), size: 0.48,
-        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+        color: 0xffd982, map: glowTexture(), size: 0.48,
+        transparent: true, depthWrite: false,
+        blending: CONFIG.activeQuality === 'low' ? THREE.NormalBlending : THREE.AdditiveBlending,
     });
     const points = new THREE.Points(geometry, material);
     points.frustumCulled = false;

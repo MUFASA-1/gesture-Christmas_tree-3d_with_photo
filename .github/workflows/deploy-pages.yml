@@ -12,8 +12,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # 同一时间只跑一个部署，但不打断进行中的那个
 concurrency:
@@ -21,11 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  upload:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,5 +30,29 @@ jobs:
         with:
           path: '.'
 
+
+  deploy:
+    needs: upload
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait for the Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.artifacts | length' | grep -Eq '^[1-9][0-9]*$'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The Pages artifact was not available after upload."
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4

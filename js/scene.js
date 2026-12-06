@@ -9,6 +9,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { CONFIG, STATE } from './config.js';
+import { contentLayout, fitCardPhoto } from './greeting-layout.js';
 
 export let scene;
 export let camera;
@@ -111,20 +112,24 @@ export function setCardFraming(active) {
 }
 
 function updateGreetingFraming() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const greeting = document.getElementById('greeting');
-    camera.aspect = width / height;
-
-    if (greeting.hidden && !cardFraming) {
-        camera.zoom = 1;
-        camera.clearViewOffset();
-        return;
+    const width = innerWidth;
+    const height = innerHeight;
+    const layout = contentLayout(cardFraming);
+    const visibleHeight = 2 * CONFIG.camera.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const worldHeight = CONFIG.particles.treeHeight + 10;
+    const worldWidth = CONFIG.particles.treeRadius * 2 + 11;
+    camera.zoom = Math.min(
+        1,
+        layout.areaHeight / height * visibleHeight / worldHeight,
+        layout.treeWidth / height * visibleHeight / worldWidth
+    );
+    camera.setViewOffset(width, height, width / 2 - layout.treeCenterX, height / 2 - layout.centerY, width, height);
+    const photo = document.getElementById('card-photo');
+    photo.style.setProperty('--card-center-y', layout.centerY + 'px');
+    if (cardFraming) {
+        const image = photo.firstElementChild;
+        const size = fitCardPhoto(layout, Number(image.getAttribute('width')), Number(image.getAttribute('height')));
+        photo.style.setProperty('--card-photo-width', size.width + 'px');
+        photo.style.setProperty('--card-photo-height', size.height + 'px');
     }
-
-    // 默认镜头下，树顶约在画幅的 16%。短屏上为祝福留出空间。
-    const safeTop = (greeting.hidden ? document.querySelector('h1') : greeting).getBoundingClientRect().bottom + 14;
-    const inset = Math.min(height * 0.45, Math.max(0, (safeTop - height * 0.16) / 0.84));
-    camera.zoom = cardFraming ? Math.min(1 - inset / height, width / height * 0.72) : 1 - inset / height;
-    camera.setViewOffset(width, height, cardFraming ? width * 0.26 : 0, -inset / 2, width, height);
 }

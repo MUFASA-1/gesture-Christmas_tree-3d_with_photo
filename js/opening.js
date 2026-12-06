@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STATE } from './config.js';
 import { greeting } from './greeting.js';
+import { greetingFontsReady } from './greeting-layout.js';
 import { getFirstPhoto } from './photos.js';
 import { setCardFraming, controls } from './scene.js';
 import { prepareNameIntro, finishNameIntro, updateNameIntro } from './name-intro.js';
@@ -43,7 +44,7 @@ export function initOpening(loadingPhotos) {
         photosReady = true;
         if (pendingCard) showCard();
     });
-    startTime = performance.now();
+    greetingFontsReady().then(() => { startTime = performance.now(); });
     STATE.opening = {};
     document.body.classList.add('opening', 'opening-wait');
     controls.enabled = false;
@@ -75,7 +76,7 @@ function finishOpening() {
 export function updateOpening(now) {
     const opening = STATE.opening;
     if (!opening) return;
-    const time = (now - startTime) / 1000;
+    const time = startTime === undefined ? 0 : (now - startTime) / 1000;
     const full = Boolean(greeting.name);
     if (time >= (full ? 9.7 : 4.6)) {
         finishOpening();

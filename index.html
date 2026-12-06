@@ -20,7 +20,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&amp;family=Noto+Serif+SC:wght@300&amp;display=swap">
     <link rel="stylesheet" href="css/style.css">
 
     <script type="importmap">
@@ -43,10 +43,14 @@
     <div id="canvas-container"></div>
 
     <div id="ui-layer">
-        <h1>Merry Christmas</h1>
-        <div id="greeting" hidden>
-            <p id="greeting-to" dir="auto" hidden></p>
+        <div id="greeting">
+            <div class="greeting-heading">
+                <span class="greeting-rule" aria-hidden="true"></span>
+                <h1 id="greeting-title">Merry Christmas</h1>
+                <span class="greeting-rule" aria-hidden="true"></span>
+            </div>
             <p id="greeting-message" dir="auto" hidden></p>
+            <p id="greeting-to" dir="auto" hidden></p>
         </div>
 
         <div class="controls-wrapper">

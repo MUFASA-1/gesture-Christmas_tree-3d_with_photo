@@ -2,15 +2,14 @@ import * as THREE from 'three';
 import { renderer } from './scene.js';
 import { createCardTree } from './tree.js';
 import { cardPhoto } from './opening.js';
-import { greeting, splitGraphemes } from './greeting.js';
-
-const TITLE = 'Merry Christmas';
-const WATERMARK = '✦ Merry Christmas ✦';
+import { splitGraphemes } from './greeting.js';
+import { greetingFontsReady, contentLayout, fitCardPhoto } from './greeting-layout.js';
 
 /**
  * @returns {Promise<boolean>} 是否成功触发保存
  */
 export async function saveImage() {
+    await greetingFontsReady();
     const gl = renderer.domElement;
 
     const canvas = document.createElement('canvas');
@@ -54,89 +53,28 @@ function isIOS() {
 }
 
 function drawCard(ctx, gl, photo) {
-    const { width, height } = gl;
-    const unit = Math.min(width, height) / 720;
-    const margin = 34 * unit;
-    const titleSize = 48 * unit;
-    const titleY = margin + titleSize / 2;
-    const cardBottom = height - 62 * unit;
-    const nameStyle = getComputedStyle(document.getElementById('greeting-to'));
-    const messageStyle = getComputedStyle(document.getElementById('greeting-message'));
-    const name = greeting.to;
-    ctx.font = `${messageStyle.fontWeight} ${titleSize * 0.4}px ${messageStyle.fontFamily}`;
-    const messageLines = wrapLine(ctx, greeting.message, width - 3 * margin);
-    const messageHeight = titleSize * 0.5;
-    const nameHeight = name ? titleSize * 0.75 : 0;
-    const greetingHeight = nameHeight + messageLines.length * messageHeight;
-    const panelTop = titleY + titleSize * 0.8;
-    const bodyTop = panelTop + (greetingHeight ? greetingHeight + 32 * unit : 0);
-    const bodyHeight = cardBottom - bodyTop;
-    const treeWidth = photo ? width * 0.48 : width;
-    const photoWidth = width - treeWidth - margin * 1.35;
+    const scaleX = gl.width / innerWidth;
+    const scaleY = gl.height / innerHeight;
+    const layout = contentLayout(Boolean(photo));
+    renderTree(ctx, gl, layout, scaleX, scaleY);
 
-    renderTree(ctx, gl, treeWidth, bodyTop, bodyHeight);
-
-    ctx.strokeStyle = 'rgba(255, 219, 144, 0.48)';
-    ctx.lineWidth = unit;
-    ctx.beginPath();
-    ctx.roundRect(13 * unit, 13 * unit, width - 26 * unit, height - 26 * unit, 12 * unit);
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `400 ${titleSize}px Cinzel, "Times New Roman", serif`;
-    ctx.letterSpacing = `${3 * unit}px`;
-    const gold = ctx.createLinearGradient(0, titleY - titleSize / 2, 0, titleY + titleSize / 2);
-    gold.addColorStop(0, '#fff8e5');
-    gold.addColorStop(1, '#eebb66');
-    ctx.fillStyle = gold;
-    ctx.fillText(TITLE, width / 2, titleY, width - margin * 2);
-    ctx.letterSpacing = '0px';
-
-    if (greetingHeight) {
-        const panel = getComputedStyle(document.getElementById('greeting'));
-        ctx.beginPath();
-        ctx.roundRect(margin, panelTop, width - margin * 2, greetingHeight + 20 * unit, 12 * unit);
-        ctx.fillStyle = panel.backgroundColor;
-        ctx.fill();
-        ctx.strokeStyle = panel.borderColor;
-        ctx.stroke();
-        ctx.fillStyle = panel.color;
-        ctx.shadowColor = 'rgba(255, 192, 91, 0.55)';
-        ctx.shadowBlur = 8 * unit;
-        let y = panelTop + 10 * unit;
-        if (name) {
-            ctx.font = `${nameStyle.fontWeight} ${titleSize * 0.6}px ${nameStyle.fontFamily}`;
-            ctx.fillText(name, width / 2, y + nameHeight / 2, width - margin * 3);
-            y += nameHeight;
-        }
-        ctx.font = `${messageStyle.fontWeight} ${titleSize * 0.4}px ${messageStyle.fontFamily}`;
-        for (const line of messageLines) {
-            ctx.fillText(line, width / 2, y + messageHeight / 2);
-            y += messageHeight;
-        }
-        ctx.shadowBlur = 0;
-    }
-
-    if (photo) drawPhoto(ctx, photo, treeWidth, bodyTop, photoWidth, bodyHeight, unit);
-
-    ctx.textAlign = 'right';
-    ctx.font = `400 ${13 * unit}px ui-monospace, Menlo, monospace`;
-    ctx.fillStyle = 'rgba(255, 227, 173, 0.65)';
-    ctx.fillText(WATERMARK, width - margin, height - margin);
+    ctx.save();
+    ctx.scale(scaleX, scaleY);
+    if (photo) drawPhoto(ctx, photo, layout);
+    drawGreeting(ctx);
+    ctx.restore();
 }
 
-function renderTree(ctx, gl, areaWidth, areaTop, areaHeight) {
+function renderTree(ctx, gl, layout, scaleX, scaleY) {
     const cardScene = createCardTree();
-    const density = Math.min(areaWidth / 22, areaHeight / 30);
-    const left = -areaWidth / 2 / density;
-    const top = (areaTop + areaHeight / 2) / density + 0.6;
+    const density = Math.min(layout.treeWidth * scaleX / 27, layout.areaHeight * scaleY / 34);
+    const left = -layout.treeCenterX * scaleX / density;
+    const top = layout.centerY * scaleY / density + 1.8;
     const camera = new THREE.OrthographicCamera(
         left, left + gl.width / density, top, top - gl.height / density, 0.1, 200
     );
     camera.position.z = 60;
     try {
-        // 在同一个任务里读取 WebGL 缓冲，且不切换实时场景的粒子状态。
         renderer.render(cardScene, camera);
         ctx.drawImage(gl, 0, 0);
     } finally {
@@ -150,32 +88,80 @@ function renderTree(ctx, gl, areaWidth, areaTop, areaHeight) {
     }
 }
 
-function drawPhoto(ctx, photo, left, top, width, height, unit) {
-    const padding = 7 * unit;
-    const fit = Math.min((width - padding * 2) / photo.width, (height - padding * 2) / photo.height);
-    const w = photo.width * fit;
-    const h = photo.height * fit;
-    const x = left + (width - w) / 2;
-    const y = top + (height - h) / 2;
+function drawPhoto(ctx, photo, layout) {
+    const { width: w, height: h } = fitCardPhoto(layout, photo.width, photo.height);
+    const x = layout.photoCenterX - w / 2;
+    const y = layout.centerY - h / 2;
+    ctx.save();
+    ctx.shadowColor = '#0006';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 8;
     ctx.beginPath();
-    ctx.roundRect(x - padding, y - padding, w + padding * 2, h + padding * 2, 7 * unit);
-    ctx.fillStyle = 'rgba(255, 233, 189, 0.12)';
-    ctx.strokeStyle = '#e7bb72';
+    ctx.roundRect(x - 3.5, y - 3.5, w + 7, h + 7, 3);
+    ctx.fillStyle = '#22192a';
     ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#e7bb72';
     ctx.stroke();
     ctx.drawImage(photo, x, y, w, h);
+    ctx.restore();
 }
 
-function wrapLine(ctx, text, maxWidth) {
-    const lines = [];
-    let line = '';
-    for (const character of splitGraphemes(text)) {
-        if (line && ctx.measureText(line + character).width > maxWidth) {
-            lines.push(line.trim());
-            line = '';
-        }
-        line += character;
+function drawGreeting(ctx) {
+    const panel = document.getElementById('greeting');
+    const box = panel.getBoundingClientRect();
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, box.width, box.height, 12);
+    ctx.fillStyle = getComputedStyle(panel).backgroundColor;
+    ctx.fill();
+
+    for (const rule of panel.querySelectorAll('.greeting-rule')) {
+        const rect = rule.getBoundingClientRect();
+        ctx.fillStyle = getComputedStyle(rule).backgroundColor;
+        ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
     }
-    if (line) lines.push(line.trim());
+
+    for (const label of panel.querySelectorAll('h1, p:not([hidden])')) {
+        const style = getComputedStyle(label);
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        ctx.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = style.color;
+        ctx.shadowColor = label.id === 'greeting-title' ? style.getPropertyValue('--greeting-glow').trim() : 'transparent';
+        ctx.shadowBlur = parseFloat(style.fontSize) * 0.15;
+
+        for (const { text, rect } of textLines(label)) {
+            const metrics = ctx.measureText(text);
+            const baseline = rect.y + (rect.height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+            ctx.fillText(text, rect.x + rect.width / 2, baseline);
+        }
+    }
+}
+
+function textLines(label) {
+    const node = label.firstChild;
+    const range = document.createRange();
+    const lines = [];
+    let start = 0;
+    let end = 0;
+    let top;
+    const pushLine = () => {
+        range.setStart(node, start);
+        range.setEnd(node, end);
+        lines.push({ text: node.data.slice(start, end).trim(), rect: range.getBoundingClientRect() });
+    };
+    for (const character of splitGraphemes(node.data)) {
+        range.setStart(node, end);
+        range.setEnd(node, end + character.length);
+        const nextTop = range.getBoundingClientRect().top;
+        if (top !== undefined && Math.abs(nextTop - top) > 2) {
+            pushLine();
+            start = end;
+        }
+        top = nextTop;
+        end += character.length;
+    }
+    if (end > start) pushLine();
     return lines;
 }
