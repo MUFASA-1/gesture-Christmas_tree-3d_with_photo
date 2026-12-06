@@ -47,7 +47,7 @@ export function initScene() {
     window.addEventListener('resize', onResize);
 
     const greeting = document.getElementById('greeting');
-    new ResizeObserver(updateGreetingFraming).observe(greeting);
+    new ResizeObserver(() => updateGreetingFraming()).observe(greeting);
 }
 
 function setupEnvironment() {
@@ -105,26 +105,59 @@ function onResize() {
 }
 
 let activePhoto = null;
+let framing = null;
+let framingTween = null;
 
 export function setCardFraming(frame, active) {
     if (!active && activePhoto !== frame) return;
-    activePhoto = active ? frame : null;
-    updateGreetingFraming();
+    const next = active ? frame : null;
+    const changed = activePhoto !== next;
+    activePhoto = next;
+    updateGreetingFraming(changed);
 }
 
-function updateGreetingFraming() {
-    const width = innerWidth;
+export function updateCardFraming(now) {
+    if (!framingTween) return;
+    const { from, to, started } = framingTween;
+    const t = Math.min(1, (now - started) / 500);
+    const ease = t * t * (3 - 2 * t);
+    applyFraming({
+        x: THREE.MathUtils.lerp(from.x, to.x, ease),
+        y: THREE.MathUtils.lerp(from.y, to.y, ease),
+        zoom: THREE.MathUtils.lerp(from.zoom, to.zoom, ease),
+    });
+    if (t === 1) framingTween = null;
+}
+
+function applyFraming(next) {
+    framing = next;
+    camera.zoom = next.zoom;
+    camera.setViewOffset(innerWidth, innerHeight,
+        innerWidth / 2 - next.x, innerHeight / 2 - next.y, innerWidth, innerHeight);
+}
+
+function updateGreetingFraming(animate = false) {
     const height = innerHeight;
     const layout = contentLayout(Boolean(activePhoto));
     const visibleHeight = 2 * CONFIG.camera.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const worldHeight = CONFIG.particles.treeHeight + 10;
     const worldWidth = CONFIG.particles.treeRadius * 2 + 11;
-    camera.zoom = Math.min(
-        1,
-        layout.areaHeight / height * visibleHeight / worldHeight,
-        layout.treeWidth / height * visibleHeight / worldWidth
-    );
-    camera.setViewOffset(width, height, width / 2 - layout.treeCenterX, height / 2 - layout.centerY, width, height);
+    const next = {
+        x: layout.treeCenterX,
+        y: layout.centerY,
+        zoom: Math.min(1,
+            layout.areaHeight / height * visibleHeight / worldHeight,
+            layout.treeWidth / height * visibleHeight / worldWidth),
+    };
+    if (animate && framing && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        framingTween = { from: framing, to: next, started: performance.now() };
+    } else if (framingTween && framingTween.to.x === next.x && framingTween.to.y === next.y
+        && framingTween.to.zoom === next.zoom) {
+        // 保留已在进行的过渡。
+    } else {
+        framingTween = null;
+        applyFraming(next);
+    }
     if (activePhoto) {
         const photo = activePhoto;
         photo.style.setProperty('--card-center-y', layout.centerY + 'px');

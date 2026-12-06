@@ -31,7 +31,8 @@ export function showCard(image = getFirstPhoto()) {
 export function hideCard() {
     clearTimeout(photoTimer);
     currentPhoto = null;
-    dismissPhoto(frame, () => setCardFraming(frame, false));
+    setCardFraming(frame, false);
+    dismissPhoto(frame);
 }
 frame.addEventListener('click', hideCard);
 

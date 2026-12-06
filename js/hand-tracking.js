@@ -1,4 +1,4 @@
-const clamp = (value) => Math.max(-1, Math.min(1, value));
+import { updateCursor } from './hand-cursor.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const fingers = [[8, 6], [12, 10], [16, 14], [20, 18]];
 const HOLD_MS = 400;
@@ -23,12 +23,7 @@ export function trackHand(hand, pose, points, settings, category, fallback, now,
     if (size < settings.minHandSize) return false;
 
     const tip = points[8];
-    const x = clamp((0.5 - tip.x) / 0.3);
-    const y = clamp((tip.y - 0.5) / 0.3);
-    const weight = hand.positioned ? 0.35 : 1;
-    hand.x += (x - hand.x) * weight;
-    hand.y += (y - hand.y) * weight;
-    hand.positioned = hand.detected = true;
+    updateCursor(hand, tip, now);
 
     let bent = 0;
     let extended = 0;
@@ -75,10 +70,21 @@ export function trackHand(hand, pose, points, settings, category, fallback, now,
     return true;
 }
 
-export function updateDwell(dwell, target, now) {
-    if (target !== dwell.target) {
-        dwell.target = target;
-        dwell.since = now;
+export function updateDwell(dwell, target, near, now) {
+    const dt = Math.min(100, Math.max(0, now - (dwell.lastFrame ?? now)));
+    dwell.lastFrame = now;
+    if (target) {
+        if (target !== dwell.target) {
+            dwell.target = target;
+            dwell.progress = 0;
+        } else if (dwell.inside) {
+            dwell.progress = Math.min(1, dwell.progress + dt / 800);
+        }
+        dwell.lastInside = now;
+    } else if (dwell.target && !near && now - dwell.lastInside > 150) {
+        dwell.progress = Math.max(0, dwell.progress - dt * 0.0005);
+        if (dwell.progress === 0) dwell.target = null;
     }
-    return target ? Math.min(1, (now - dwell.since) / 800) : 0;
+    dwell.inside = Boolean(target);
+    return dwell.progress;
 }

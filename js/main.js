@@ -2,7 +2,7 @@
  * 入口：按顺序搭好场景，先跑起渲染循环，再去后台加载手势模型。
  */
 import { CONFIG, STATE, applyQuality } from './config.js';
-import { initScene, renderer, scene, camera, controls, mainGroup, clock } from './scene.js';
+import { initScene, updateCardFraming, renderer, scene, camera, controls, mainGroup, clock } from './scene.js';
 import { createTree, createDust, updateStar } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
@@ -60,7 +60,9 @@ function animate() {
 
     const dt = Math.min(clock.getDelta(), 0.1); // 切回标签页时 dt 会很大，钳一下防止粒子瞬移
 
-    updateOpening(performance.now());
+    const now = performance.now();
+    updateOpening(now);
+    updateCardFraming(now);
     if (!STATE.opening) updateDemo(dt, pickRandomPhoto);
     updateRotation(dt);
 

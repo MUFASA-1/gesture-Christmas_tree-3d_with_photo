@@ -39,7 +39,7 @@ export function presentPhoto(frame, image, onLayout) {
     }, () => {});
 }
 
-export function dismissPhoto(frame, onHidden) {
+export function dismissPhoto(frame) {
     if (frame.hidden || frame.inert) return;
     const live = getComputedStyle(frame);
     const from = { opacity: live.opacity, transform: live.transform };
@@ -51,7 +51,6 @@ export function dismissPhoto(frame, onHidden) {
         frame.hidden = true;
         frame.classList.remove('photo-leaving');
         animations.delete(frame);
-        onHidden();
     };
     if (reduceMotion.matches) {
         hide();

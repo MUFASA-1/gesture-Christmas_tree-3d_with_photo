@@ -17,18 +17,18 @@ const ray = new THREE.Ray();
 const inverse = new THREE.Matrix4();
 const hit = new THREE.Vector3();
 const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1));
-const dwell = { target: null, since: 0 };
+const dwell = { target: null, progress: 0 };
 let selected = null;
 let waitingForExit = false;
 let blockedPhoto = null;
 
-export function photoAt(x, y, expansion = 1.6) {
+export function photoAt(x, y, expansion = 1.3, only = null) {
     pointer.set(x, y);
     raycaster.setFromCamera(pointer, camera);
     let closest = Infinity;
     let target = null;
     for (const { type, mesh } of particleSystem) {
-        if (type !== 'PHOTO') continue;
+        if (type !== 'PHOTO' || (only && mesh !== only)) continue;
         inverse.copy(mesh.matrixWorld).invert();
         ray.copy(raycaster.ray).applyMatrix4(inverse);
         if (!ray.intersectPlane(plane, hit)) continue;
@@ -59,14 +59,15 @@ export function closePhoto() {
     if (!selected) return false;
     blockedPhoto = selected;
     selected = null;
-    dismissPhoto(view, () => setCardFraming(view, false));
+    setCardFraming(view, false);
+    dismissPhoto(view);
     resetDwell();
     return true;
 }
 
 function resetDwell() {
     STATE.photoHover = null;
-    dwell.target = null;
+    Object.assign(dwell, { target: null, progress: 0, inside: false });
 }
 
 export function confirmPhoto() {
@@ -109,12 +110,13 @@ export function updatePhotoInteraction(now) {
     const { x, y, detected } = STATE.hand;
     const screenX = (x + 1) * innerWidth / 2;
     const screenY = (y + 1) * innerHeight / 2;
-    cursor.hidden = false;
+    cursor.hidden = !detected && now - (STATE.hand.lastSeen ?? now) >= 500;
     cursor.style.left = screenX + 'px';
     cursor.style.top = screenY + 'px';
-    cursor.classList.toggle('lost', !detected || !onboarding.hidden);
+    cursor.classList.toggle('lost', cursor.hidden || !onboarding.hidden);
     cursor.classList.toggle('selected', Boolean(selected));
     let target = null;
+    let near = false;
     if (detected && onboarding.hidden) {
         camera.updateMatrixWorld();
         mainGroup.updateMatrixWorld(true);
@@ -124,15 +126,19 @@ export function updatePhotoInteraction(now) {
                 && screenY >= bounds.top && screenY <= bounds.bottom;
             if (!inside) waitingForExit = false;
             if (inside && !waitingForExit) target = view;
+            near = dwell.target === view
+                && Math.abs(screenX - (bounds.left + bounds.width / 2)) <= bounds.width * 0.65
+                && Math.abs(screenY - (bounds.top + bounds.height / 2)) <= bounds.height * 0.65;
         } else {
-            target = photoAt(x, -y);
+            target = photoAt(x, -y, 1);
+            if (!target && dwell.target) near = Boolean(photoAt(x, -y, 1.3, dwell.target));
             if (target !== blockedPhoto) blockedPhoto = null;
             else target = null;
         }
     }
-    STATE.photoHover = target === view ? null : target;
-    const progress = updateDwell(dwell, target, now);
-    cursor.classList.toggle('hovering', Boolean(target));
+    const progress = updateDwell(dwell, target, near, now);
+    STATE.photoHover = dwell.target === view ? null : dwell.target;
+    cursor.classList.toggle('hovering', Boolean(dwell.target));
     cursor.style.setProperty('--progress', progress * 360 + 'deg');
     if (progress === 1) {
         if (selected) closePhoto();
