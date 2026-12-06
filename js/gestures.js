@@ -8,8 +8,8 @@
 import { FilesetResolver, GestureRecognizer, HandLandmarker } from '@mediapipe/tasks-vision';
 import { CONFIG, STATE } from './config.js';
 import { trackHand, loseHand } from './hand-tracking.js';
-import { confirmPhoto, openPalm, closePhoto } from './photo-interaction.js';
-import { setStatus, setDebug } from './ui.js';
+import { confirmPhoto, openPalm, closePhoto, touchInUse } from './photo-interaction.js';
+import { setStatus, setDebug, setHandAvailability } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
 const GESTURE_MODEL =
@@ -70,7 +70,7 @@ export async function initGestures() {
 
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+            video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: 'user' }, frameRate: { ideal: 30 } },
         });
         video.srcObject = stream;
         video.addEventListener('loadeddata', predictWebcam, { once: true });
@@ -87,6 +87,7 @@ function disableWebcamUI(message) {
     const wrapper = document.getElementById('webcam-wrapper');
     if (wrapper) wrapper.style.display = 'none';
     setStatus(message);
+    setHandAvailability(false);
 }
 
 function predictWebcam() {
@@ -120,6 +121,7 @@ function predictWebcam() {
 
 function reportLost() {
     loseHand(STATE.hand, pose);
+    setHandAvailability(false);
     cursor.classList.remove('pose-holding');
     setStatus(fallback ? '四指规则模式 · 请把手伸入画面中央' : '未识别到手 · 请把手伸入画面中央');
     setDebug('—');
@@ -127,7 +129,7 @@ function reportLost() {
 
 function processGestures(result, now) {
     const lm = result.landmarks?.[0];
-    const blocked = STATE.opening || !document.getElementById('onboarding').hidden;
+    const blocked = STATE.opening || touchInUse(now) || !document.getElementById('onboarding').hidden;
     if (blocked) loseHand(STATE.hand, pose);
     if (!trackHand(STATE.hand, pose, lm, CONFIG.gestures, result.gestures?.[0]?.[0], fallback, now, (action) => {
         if (blocked) return;
@@ -142,6 +144,7 @@ function processGestures(result, now) {
         return;
     }
 
+    setHandAvailability(true);
     cursor.classList.toggle('pose-holding', !blocked && pose.progress > 0);
     cursor.style.setProperty('--pose-progress', pose.progress * 360 + 'deg');
     setStatus(fallback ? '四指规则模式 · 食指悬停可选照片' : '已识别到手 · 食指悬停可选照片');

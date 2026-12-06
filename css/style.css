@@ -621,3 +621,27 @@ body {
 @media (prefers-reduced-motion: reduce) {
     #night-stars span { animation: none; opacity: .38; }
 }
+
+.touch-hint { display: none; }
+
+@media (any-pointer: coarse) {
+    .desktop-hint { display: none; }
+    .touch-hint { display: block; }
+}
+
+#touch-fallback {
+    position: fixed;
+    z-index: 12;
+    inset: auto 0 3px;
+    margin: 0 auto;
+    width: max-content;
+    max-width: 90vw;
+    padding: 3px 8px;
+    border-radius: 5px;
+    color: #f6ddb7;
+    background: #161222aa;
+    font-size: 11px;
+    pointer-events: none;
+}
+
+:is(.opening, .ui-hidden-all) #touch-fallback { visibility: hidden; }

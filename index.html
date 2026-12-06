@@ -69,10 +69,11 @@
                 <button class="upload-btn" id="save-btn" type="button">Save Image</button>
                 <button class="upload-btn" id="help-btn" type="button">Controls</button>
             </div>
-            <p class="hint-text">
+            <p class="hint-text desktop-hint">
                 拖拽旋转 · 滚轮缩放<br>
                 H 隐藏界面 · T 聚成树 · S 散开 · D 调试
             </p>
+            <p class="hint-text touch-hint">点照片看大图 · 拖动旋转小树</p>
         </div>
     </div>
 
@@ -106,6 +107,7 @@
 
     <button type="button" id="card-photo" aria-label="收回贺卡照片" hidden><img alt="贺卡照片"></button>
     <button type="button" id="photo-view" aria-label="收回选中的照片" hidden><img alt="选中的照片"></button>
+    <p id="touch-fallback" role="status" hidden>识别不到手？直接点屏幕也可以</p>
     <div id="hand-cursor" hidden aria-hidden="true"></div>
     <div id="webcam-wrapper">
         <video id="webcam" autoplay playsinline muted></video>

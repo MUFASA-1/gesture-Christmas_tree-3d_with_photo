@@ -11,6 +11,12 @@ const cursor = document.getElementById('hand-cursor');
 const view = document.getElementById('photo-view');
 const onboarding = document.getElementById('onboarding');
 let clickStart;
+const touches = new Set();
+let touchUntil = 0;
+
+export function touchInUse(now = performance.now()) {
+    return touches.size > 0 || now < touchUntil;
+}
 const pointer = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
 const ray = new THREE.Ray();
@@ -90,15 +96,38 @@ view.addEventListener('click', closePhoto);
 export function initPhotoClicks(showCard) {
     const canvas = renderer.domElement;
     canvas.addEventListener('pointerdown', (event) => {
-        clickStart = { x: event.clientX, y: event.clientY, opening: Boolean(STATE.opening) };
+        if (event.pointerType === 'touch') {
+            touches.add(event.pointerId);
+            resetDwell();
+            if (touches.size > 1) {
+                clickStart = null;
+                return;
+            }
+        }
+        clickStart = { id: event.pointerId, x: event.clientX, y: event.clientY,
+            touch: event.pointerType === 'touch', opening: Boolean(STATE.opening) };
     });
-    canvas.addEventListener('pointercancel', () => { clickStart = null; });
+    canvas.addEventListener('pointermove', (event) => {
+        if (event.pointerId === clickStart?.id
+            && Math.hypot(event.clientX - clickStart.x, event.clientY - clickStart.y) > 7) clickStart = null;
+    });
+    function finishPointer(event) {
+        if (touches.delete(event.pointerId)) touchUntil = performance.now() + 320;
+        if (event.type === 'pointercancel') clickStart = null;
+    }
+    window.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointercancel', finishPointer);
     canvas.addEventListener('click', (event) => {
         const start = clickStart;
         clickStart = null;
         if (!start || start.opening || STATE.opening || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) return;
-        const photo = photoAt(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2, 1.2);
-        if (photo) {
+        camera.updateMatrixWorld();
+        const photo = photoAt(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2, start.touch ? 1.65 : 1.2);
+        if (!photo) return;
+        if (start.touch) {
+            if (selected === photo) closePhoto();
+            else showPhoto(photo);
+        } else {
             closePhoto();
             showCard(photo.userData.photo.image);
         }
@@ -106,6 +135,10 @@ export function initPhotoClicks(showCard) {
 }
 
 export function updatePhotoInteraction(now) {
+    if (touchInUse(now)) {
+        cursor.hidden = true;
+        return;
+    }
     if (!STATE.hand.positioned || STATE.opening) return;
     const { x, y, detected } = STATE.hand;
     const screenX = (x + 1) * innerWidth / 2;

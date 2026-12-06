@@ -8,7 +8,7 @@ import { createSnow, updateSnow } from './snow.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
 import { updateParticles } from './particle.js';
 import { initGestures } from './gestures.js';
-import { initPhotoClicks, updatePhotoInteraction } from './photo-interaction.js';
+import { initPhotoClicks, updatePhotoInteraction, touchInUse } from './photo-interaction.js';
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { initOpening, updateOpening, showCard } from './opening.js';
@@ -84,7 +84,7 @@ function animate() {
 /** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */
 function updateRotation(dt) {
     if (STATE.photoHover) return;
-    if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
+    if (STATE.mode === 'SCATTER' && STATE.hand.detected && !touchInUse()) {
         const targetY = STATE.hand.x * 0.38;
         const targetX = STATE.hand.y * 0.12;
         const turn = Math.atan2(Math.sin(targetY - STATE.rotation.y), Math.cos(targetY - STATE.rotation.y));

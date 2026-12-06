@@ -14,6 +14,22 @@ let statusEl = null;
 let debugEl = null;
 let onboardingEl = null;
 let idleTimer;
+let missingHandTimer;
+
+export function setHandAvailability(detected) {
+    if (!matchMedia('(any-pointer: coarse)').matches) return;
+    const hint = document.getElementById('touch-fallback');
+    if (detected) {
+        clearTimeout(missingHandTimer);
+        missingHandTimer = undefined;
+        hint.hidden = true;
+    } else if (hint.hidden && missingHandTimer === undefined) {
+        missingHandTimer = setTimeout(() => {
+            missingHandTimer = undefined;
+            hint.hidden = false;
+        }, 3000);
+    }
+}
 
 function wakeControls() {
     document.body.classList.remove('controls-idle');
