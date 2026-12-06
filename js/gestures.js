@@ -107,7 +107,7 @@ function reportLost() {
 function processGestures(result) {
     const lm = result.landmarks?.[0];
     if (!trackHand(STATE.hand, pose, lm, CONFIG.gestures, (action) => {
-        if (!document.getElementById('onboarding').hidden) return;
+        if (STATE.opening || !document.getElementById('onboarding').hidden) return;
         if (action === 'pinch') confirmPhoto();
         if (action === 'open') openPalm();
         if (action === 'fist' && !closePhoto()) {

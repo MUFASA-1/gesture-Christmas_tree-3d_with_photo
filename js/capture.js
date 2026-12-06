@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { renderer } from './scene.js';
 import { createCardTree } from './tree.js';
-import { getFirstPhoto } from './photos.js';
+import { cardPhoto } from './opening.js';
 import { greeting, splitGraphemes } from './greeting.js';
 
 const TITLE = 'Merry Christmas';
@@ -18,7 +18,7 @@ export async function saveImage() {
     canvas.height = gl.height;
     const ctx = canvas.getContext('2d');
 
-    drawCard(ctx, gl, getFirstPhoto());
+    drawCard(ctx, gl, cardPhoto());
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) return false;
@@ -142,6 +142,10 @@ function renderTree(ctx, gl, areaWidth, areaTop, areaHeight) {
     } finally {
         for (const child of cardScene.children) {
             if (child.isInstancedMesh) child.dispose();
+            if (child.isPoints) {
+                child.geometry.dispose();
+                child.material.dispose();
+            }
         }
     }
 }

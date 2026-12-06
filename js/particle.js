@@ -104,6 +104,10 @@ export class Particle {
             target = this.posTree;
         }
 
+        const opening = STATE.opening;
+        if (opening && this.type !== 'PHOTO' && !this.isDust) {
+            target = _tmpTarget.copy(this.posScatter).lerp(this.posTree, opening.gather);
+        }
         this.mesh.position.lerp(target, damp(isFocused ? 5.0 : 2.0, dt));
 
         if (mode === 'SCATTER') {
@@ -133,6 +137,10 @@ export class Particle {
     }
 
     targetScale(mode, isFocused) {
+        if (STATE.opening) {
+            if (this.type === 'PHOTO') return this.baseScale * STATE.opening.ornaments;
+            if (!this.isDust) return this.baseScale * STATE.opening.reveal;
+        }
         if (this.isDust) {
             // 金尘只在散开时出现，聚成树时缩到 0 藏起来
             if (mode === 'TREE') return 0;

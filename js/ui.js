@@ -91,7 +91,7 @@ function onKeyDown(e) {
     // Cmd+H 是 macOS 的隐藏窗口，Ctrl+D 是加书签，都不该被我们截胡。
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // 演示模式接管了形态切换，按键掺和进来只会打架
-    if (isDemoMode()) return;
+    if (STATE.opening || isDemoMode()) return;
 
     if (e.key === 'Escape') {
         toggleOnboarding(false);

@@ -31,7 +31,7 @@ let firstPhoto = null;
 let firstPhotoIndex = Infinity;
 
 export function getFirstPhoto() {
-    return firstPhoto;
+    return firstPhoto ?? photoMeshGroup.children[0]?.userData.photo.image;
 }
 
 export function initPhotos() {
@@ -134,7 +134,7 @@ function addPhotoToScene(texture, index = Infinity) {
     const group = new THREE.Group();
     group.add(frame, photo);
     group.userData.photo = { image: texture.image, width: frame.scale.x * 1.4, height: frame.scale.y * 1.4 };
-    group.scale.setScalar(0.8);
+    group.scale.setScalar(1.05);
 
     if (index < firstPhotoIndex) {
         firstPhotoIndex = index;

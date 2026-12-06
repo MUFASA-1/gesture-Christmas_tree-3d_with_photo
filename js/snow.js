@@ -2,15 +2,16 @@
  * 飘雪。挂在 scene 而非 mainGroup 上，所以树旋转时雪不会跟着转。
  */
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, STATE } from './config.js';
 import { scene, clock } from './scene.js';
-import { createSnowflakeTexture } from './utils.js';
+import { createSnowflakeTexture, glowTexture, glowStrength } from './utils.js';
 
 const AREA = { x: 100, y: 60, z: 60 };
 const RESET_BELOW = -30;
 const RESET_TO = 30;
 
 let snowSystem = null;
+let halo = null;
 /**
  * 每片雪花的下落速度与摆动幅度。
  * 原来这些值被塞进了名为 `userData` 的 BufferAttribute —— 着色器根本用不到，
@@ -43,17 +44,29 @@ export function createSnow() {
         map: createSnowflakeTexture(),
         transparent: true,
         opacity: 0.8,
-        blending: THREE.AdditiveBlending,
+        blending: CONFIG.activeQuality === 'low' ? THREE.NormalBlending : THREE.AdditiveBlending,
         depthWrite: false,
     });
 
     snowSystem = new THREE.Points(geometry, material);
     snowSystem.frustumCulled = false;
     scene.add(snowSystem);
+    if (CONFIG.activeQuality !== 'low') {
+        halo = new THREE.Points(geometry, new THREE.PointsMaterial({
+            color: 0xc5ddff, size: 1.05, map: glowTexture(), transparent: true,
+            opacity: 0.2 * glowStrength(), blending: THREE.AdditiveBlending, depthWrite: false,
+        }));
+        halo.frustumCulled = false;
+        scene.add(halo);
+    }
 }
 
 export function updateSnow(dt) {
     if (!snowSystem) return;
+
+    const visibility = STATE.opening?.snow ?? 1;
+    snowSystem.material.opacity = 0.8 * visibility;
+    if (halo) halo.material.opacity = 0.2 * glowStrength() * visibility;
 
     const positions = snowSystem.geometry.attributes.position.array;
     const t = clock.elapsedTime;

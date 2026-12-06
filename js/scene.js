@@ -1,14 +1,11 @@
 /**
- * Three.js 场景搭建：渲染器、相机、灯光、环境贴图、Bloom 后期、鼠标轨道控制。
+ * Three.js 场景搭建：渲染器、相机、灯光、环境贴图、鼠标轨道控制。
  *
  * 这里导出的 scene / camera / mainGroup 等是 ES Module 的 live binding，
  * 其他模块 import 后拿到的始终是 initScene() 赋值之后的实例。
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { CONFIG, STATE } from './config.js';
@@ -16,7 +13,6 @@ import { CONFIG, STATE } from './config.js';
 export let scene;
 export let camera;
 export let renderer;
-export let composer;
 export let controls;
 /** 整棵树（装饰物 + 金尘 + 照片）都挂在这个 group 上，方便整体旋转。 */
 export let mainGroup;
@@ -46,7 +42,6 @@ export function initScene() {
     setupEnvironment();
     setupLights();
     setupControls();
-    setupPostProcessing();
 
     window.addEventListener('resize', onResize);
 
@@ -103,27 +98,16 @@ function setupControls() {
     controls.update();
 }
 
-function setupPostProcessing() {
-    // Bloom 在所有档位都保留：这套「香槟金辉光」是项目的整个视觉基调，
-    // 关掉之后画面会立刻发灰发平。它的开销主要跟分辨率走，
-    // 所以低配档是靠降 pixelRatio 和粒子数来省，而不是砍掉辉光。
-    const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        1.5, 0.4, 0.85
-    );
-    bloomPass.threshold = 0.65;
-    bloomPass.strength = 0.5;
-    bloomPass.radius = 0.4;
-
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(bloomPass);
-}
-
 function onResize() {
     updateGreetingFraming();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
+}
+
+let cardFraming = false;
+
+export function setCardFraming(active) {
+    cardFraming = active;
+    updateGreetingFraming();
 }
 
 function updateGreetingFraming() {
@@ -132,15 +116,15 @@ function updateGreetingFraming() {
     const greeting = document.getElementById('greeting');
     camera.aspect = width / height;
 
-    if (greeting.hidden) {
+    if (greeting.hidden && !cardFraming) {
         camera.zoom = 1;
         camera.clearViewOffset();
         return;
     }
 
     // 默认镜头下，树顶约在画幅的 16%。短屏上为祝福留出空间。
-    const safeTop = greeting.getBoundingClientRect().bottom + 14;
+    const safeTop = (greeting.hidden ? document.querySelector('h1') : greeting).getBoundingClientRect().bottom + 14;
     const inset = Math.min(height * 0.45, Math.max(0, (safeTop - height * 0.16) / 0.84));
-    camera.zoom = 1 - inset / height;
-    camera.setViewOffset(width, height, 0, -inset / 2, width, height);
+    camera.zoom = cardFraming ? Math.min(1 - inset / height, width / height * 0.72) : 1 - inset / height;
+    camera.setViewOffset(width, height, cardFraming ? width * 0.26 : 0, -inset / 2, width, height);
 }

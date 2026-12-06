@@ -3,12 +3,11 @@ import { CONFIG } from './config.js';
 import { greeting, splitGraphemes } from './greeting.js';
 import { camera, scene } from './scene.js';
 
-const DURATION = 3.6;
+const DURATION = 3;
 let intro = null;
 
 export function prepareNameIntro() {
-    if (!greeting.name || CONFIG.activeQuality === 'low'
-        || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!greeting.name || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const label = document.getElementById('greeting-to');
     label.classList.add('name-assembling');
@@ -19,18 +18,12 @@ export function updateNameIntro() {
     if (!intro) return;
     const { label } = intro;
     if (!intro.points) {
-        if (document.getElementById('loader') || !document.getElementById('onboarding').hidden) return;
         startIntro(label);
     }
 
     const elapsed = (performance.now() - intro.started) / 1000;
     if (elapsed >= DURATION) {
-        label.classList.remove('name-assembling');
-        scene.remove(intro.points);
-        intro.points.geometry.dispose();
-        intro.points.material.map.dispose();
-        intro.points.material.dispose();
-        intro = null;
+        finishNameIntro();
         return;
     }
 
@@ -73,7 +66,19 @@ export function updateNameIntro() {
         }
     }
     positions.needsUpdate = true;
-    points.material.opacity = 0.92 * (1 - THREE.MathUtils.smoothstep(elapsed, 3.35, DURATION));
+    points.material.opacity = 0.92 * (1 - THREE.MathUtils.smoothstep(elapsed, 2.83, DURATION));
+}
+
+export function finishNameIntro() {
+    if (!intro) return;
+    intro.label.classList.remove('name-assembling');
+    if (intro.points) {
+        scene.remove(intro.points);
+        intro.points.geometry.dispose();
+        intro.points.material.map.dispose();
+        intro.points.material.dispose();
+    }
+    intro = null;
 }
 
 function measureTargets(label, glyphs) {

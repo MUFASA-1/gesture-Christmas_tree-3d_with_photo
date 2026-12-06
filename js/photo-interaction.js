@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { STATE } from './config.js';
-import { camera, mainGroup } from './scene.js';
+import { camera, mainGroup, renderer } from './scene.js';
 import { particleSystem } from './particle.js';
 import { updateDwell } from './hand-tracking.js';
 
 const cursor = document.getElementById('hand-cursor');
 const view = document.getElementById('photo-view');
 const onboarding = document.getElementById('onboarding');
+let clickStart;
 const pointer = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
 const ray = new THREE.Ray();
@@ -69,7 +70,7 @@ function resetDwell() {
 }
 
 export function confirmPhoto() {
-    if (!STATE.hand.detected) return;
+    if (!STATE.hand.detected || STATE.opening) return;
     if (!closePhoto()) {
         const target = photoAt(STATE.hand.x, -STATE.hand.y);
         if (target !== blockedPhoto) showPhoto(target);
@@ -77,7 +78,7 @@ export function confirmPhoto() {
 }
 
 export function openPalm() {
-    if (!closePhoto() && !STATE.photoHover) {
+    if (!STATE.opening && !closePhoto() && !STATE.photoHover) {
         STATE.mode = 'SCATTER';
         STATE.focusTarget = null;
     }
@@ -85,8 +86,23 @@ export function openPalm() {
 
 view.addEventListener('click', closePhoto);
 
+export function initPhotoClicks(showCard) {
+    const canvas = renderer.domElement;
+    canvas.addEventListener('pointerdown', (event) => {
+        clickStart = { x: event.clientX, y: event.clientY, opening: Boolean(STATE.opening) };
+    });
+    canvas.addEventListener('pointercancel', () => { clickStart = null; });
+    canvas.addEventListener('click', (event) => {
+        const start = clickStart;
+        clickStart = null;
+        if (!start || start.opening || STATE.opening || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) return;
+        const photo = photoAt(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2, 1.2);
+        if (photo) showCard(photo.userData.photo.image);
+    });
+}
+
 export function updatePhotoInteraction(now) {
-    if (!STATE.hand.positioned) return;
+    if (!STATE.hand.positioned || STATE.opening) return;
     const { x, y, detected } = STATE.hand;
     const screenX = (x + 1) * innerWidth / 2;
     const screenY = (y + 1) * innerHeight / 2;

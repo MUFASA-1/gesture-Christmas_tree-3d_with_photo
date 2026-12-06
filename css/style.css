@@ -496,3 +496,38 @@ input[type='file'] {
     max-width: 76vw;
     max-height: 67vh;
 }
+
+#card-photo {
+    position: fixed;
+    z-index: 8;
+    left: 74%;
+    top: 54%;
+    transform: translate(-50%, -50%);
+    padding: 3px;
+    border: 1px solid #e7bb72;
+    border-radius: 3px;
+    background: #22192a;
+    box-shadow: 0 8px 26px #0006;
+    cursor: pointer;
+}
+#card-photo:not([hidden]) { animation: photo-reveal 1s ease-out both; }
+#card-photo img {
+    display: block;
+    max-width: 42vw;
+    width: auto;
+    height: auto;
+    max-height: 48vh;
+    object-fit: contain;
+}
+@keyframes photo-reveal { from { opacity: 0; } to { opacity: 1; } }
+.opening #onboarding,
+.opening #webcam-wrapper { visibility: hidden; }
+.opening-wait h1,
+.opening-wait #greeting { opacity: 0; }
+.opening #greeting { transition: opacity 1s ease; }
+.opening-wait:has(#greeting-to.name-assembling) #greeting { opacity: 0; }
+body.ui-hidden-all.opening #ui-layer { visibility: visible; opacity: 1; }
+body.ui-hidden-all.opening .controls-wrapper { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+    #card-photo:not([hidden]) { animation: none; }
+}

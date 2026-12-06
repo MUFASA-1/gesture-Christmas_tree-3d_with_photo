@@ -19,7 +19,7 @@ export const CONFIG = {
      */
     quality: {
         high:   { count: 2600, dustCount: 3600, snowCount: 1200, pixelRatio: 2 },
-        medium: { count: 2000, dustCount: 2600, snowCount: 900,  pixelRatio: 2 },
+        medium: { count: 2000, dustCount: 2600, snowCount: 900,  pixelRatio: 1.5 },
         low:    { count: 1400, dustCount: 1600, snowCount: 600,  pixelRatio: 1.5 },
     },
 
@@ -96,6 +96,7 @@ export const STATE = {
     focusTarget: null,
     hand: { detected: false, positioned: false, x: 0, y: 0 },
     photoHover: null,
+    opening: null,
     rotation: { x: 0, y: 0 },
     userControllingCamera: false,  // 鼠标拖拽期间暂停自转
 };

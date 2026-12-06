@@ -6,12 +6,13 @@
  * 这是中低端设备能跑满帧的关键。
  */
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, STATE } from './config.js';
 import { scene, mainGroup, camera, clock } from './scene.js';
 import { Particle, particleSystem, registerInstancedMesh } from './particle.js';
-import { createCaneTexture } from './utils.js';
+import { createCaneTexture, glowTexture, glowStrength } from './utils.js';
 
 let star = null;
+let treeGlows = [];
 const tint = new THREE.Color();
 const tintTarget = new THREE.Color();
 
@@ -24,9 +25,9 @@ export function createTree() {
     ]);
 
     const geo = {
-        sphere: new THREE.SphereGeometry(0.5, 32, 32),
+        sphere: new THREE.SphereGeometry(0.5, CONFIG.activeQuality === 'high' ? 16 : 10, 8),
         box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
-        cane: new THREE.TubeGeometry(caneCurve, 16, 0.08, 8, false),
+        cane: new THREE.TubeGeometry(caneCurve, 10, 0.08, 5, false),
     };
 
     const mat = {
@@ -95,6 +96,21 @@ export function createTree() {
 
     star = createStar();
     mainGroup.add(star);
+    if (CONFIG.activeQuality !== 'low') {
+        const ornaments = particleSystem.filter((particle) => !particle.isDust && particle.type !== 'PHOTO');
+        treeGlows = [
+            makeTreeGlow(ornaments.filter((_, index) => index % 4 === 0), 0.54, 0.42),
+            makeTreeGlow(ornaments.filter((_, index) => index % 13 === 1), 1.18, 0.56),
+        ];
+        for (const { points } of treeGlows) mainGroup.add(points);
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+            color: 0xffc16a, map: glowTexture(), opacity: 0.36 * glowStrength(),
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        }));
+        halo.scale.setScalar(5.6);
+        halo.position.z = 0.28;
+        star.add(halo);
+    }
 }
 
 /** 按权重把 total 个名额分配给各种装饰物。 */
@@ -130,10 +146,37 @@ function makeInstancedMesh(geometry, material, count) {
 export function updateStar() {
     if (!star) return;
 
+    const { opening } = STATE;
+    const reveal = opening?.star ?? 1;
+    star.visible = reveal > 0;
+    star.scale.setScalar(reveal);
     star.lookAt(camera.position);
+    for (const { points, particles, opacity } of treeGlows) {
+        const positions = points.geometry.attributes.position;
+        particles.forEach(({ mesh }, index) => positions.setXYZ(index, mesh.position.x, mesh.position.y, mesh.position.z));
+        positions.needsUpdate = true;
+        points.material.opacity = opacity * glowStrength() * (opening?.reveal ?? 1);
+    }
 
     // 轻微的明暗呼吸，让树顶不至于死板
     star.material.emissiveIntensity = 1.0 + 0.35 * Math.sin(clock.elapsedTime * 1.6);
+}
+
+function makeTreeGlow(particles, size, opacity, settled = false) {
+    const positions = new THREE.BufferAttribute(new Float32Array(particles.length * 3), 3);
+    particles.forEach((particle, index) => {
+        const { x, y, z } = settled ? particle.posTree : particle.mesh.position;
+        positions.setXYZ(index, x, y, z);
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', positions);
+    const points = new THREE.Points(geometry, new THREE.PointsMaterial({
+        map: glowTexture(), size, color: CONFIG.colors.champagneGold,
+        opacity: opacity * glowStrength(), transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending,
+    }));
+    points.frustumCulled = false;
+    return { points, particles, opacity };
 }
 
 function createStar() {
@@ -199,6 +242,11 @@ export function createCardTree() {
     }
     const cardStar = star.clone();
     cardStar.rotation.set(0, 0, 0);
+    cardStar.visible = true;
+    cardStar.scale.setScalar(1);
+    for (const { points, particles, opacity } of treeGlows) {
+        cardScene.add(makeTreeGlow(particles, points.material.size, opacity, true).points);
+    }
     cardScene.add(cardStar);
 
     const meshes = new Map();

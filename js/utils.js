@@ -1,4 +1,14 @@
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
+
+let radialGlow;
+export function glowTexture() {
+    return radialGlow ??= createSnowflakeTexture();
+}
+
+export function glowStrength() {
+    return ['ice', 'pink'].includes(CONFIG.activeStyle) ? 0.58 : 1;
+}
 
 /**
  * 帧率无关的阻尼系数。
