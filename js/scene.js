@@ -147,12 +147,12 @@ function updateGreetingFraming(animate = false) {
     const height = innerHeight;
     const layout = contentLayout(Boolean(activePhoto));
     const visibleHeight = 2 * CONFIG.camera.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const worldHeight = CONFIG.particles.treeHeight + 10;
-    const worldWidth = CONFIG.particles.treeRadius * 2 + 11;
+    const worldHeight = CONFIG.particles.treeHeight + 5.5;
+    const worldWidth = CONFIG.particles.treeRadius * 2 + 7.5;
     const next = {
         x: layout.treeCenterX,
         y: layout.centerY,
-        zoom: Math.min(1,
+        zoom: Math.min(1.35,
             layout.areaHeight / height * visibleHeight / worldHeight,
             layout.treeWidth / height * visibleHeight / worldWidth),
     };
@@ -167,6 +167,7 @@ function updateGreetingFraming(animate = false) {
     }
     if (activePhoto) {
         const photo = activePhoto;
+        photo.style.setProperty('--card-center-x', layout.photoCenterX + 'px');
         photo.style.setProperty('--card-center-y', layout.centerY + 'px');
         const image = photo.firstElementChild;
         const size = fitCardPhoto(layout, Number(image.getAttribute('width')), Number(image.getAttribute('height')));

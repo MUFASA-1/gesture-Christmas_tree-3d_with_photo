@@ -2,7 +2,6 @@ import { greeting } from './greeting.js';
 
 const panel = document.getElementById('greeting');
 const title = document.getElementById('greeting-title');
-const controls = document.querySelector('.controls-wrapper');
 const measure = document.createElement('canvas').getContext('2d');
 let fontLoading;
 
@@ -27,15 +26,17 @@ function fitTitle() {
 export function contentLayout(withPhoto) {
     const width = innerWidth;
     const height = innerHeight;
-    const top = panel.getBoundingClientRect().bottom + Math.max(16, height * 0.024);
-    const toolbar = controls.getBoundingClientRect();
-    const bottom = toolbar.top > height * 0.6 ? toolbar.top - 12 : height * 0.9;
+    const top = panel.getBoundingClientRect().bottom + Math.max(10, height * 0.016);
+    // 自动隐藏的工具栏不占取景空间，树根保留一小段地平线留白。
+    const bottom = height * (withPhoto ? 0.90 : 0.92);
     const areaHeight = Math.max(20, bottom - top);
     const centerY = top + areaHeight / 2;
-    const treeCenterX = width * (withPhoto ? 0.24 : 0.5);
-    const photoWidth = width * 0.42 - 8;
-    const treeWidth = width * (withPhoto ? 0.44 : 0.90);
-    return { centerY, treeCenterX, areaHeight, treeWidth, photoWidth, photoCenterX: width * 0.74 };
+    const portrait = width < height;
+    const treeCenterX = width * (withPhoto ? (portrait ? 0.28 : 0.255) : 0.5);
+    const photoWidth = width * (portrait ? 0.36 : 0.41) - 8;
+    const treeWidth = width * (withPhoto ? (portrait ? 0.53 : 0.48) : 0.94);
+    const photoCenterX = width * (portrait ? 0.77 : 0.755);
+    return { centerY, treeCenterX, areaHeight, treeWidth, photoWidth, photoCenterX };
 }
 
 export function fitCardPhoto(layout, width, height) {

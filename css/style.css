@@ -484,7 +484,7 @@ body:is([data-style="pink"], [data-style="ice"]) #greeting {
 :is(#photo-view, #card-photo) {
     position: fixed;
     z-index: 21;
-    left: 74%;
+    left: var(--card-center-x, 74%);
     top: var(--card-center-y, 54%);
     transform: translate(-50%, -50%);
     padding: 4px;
