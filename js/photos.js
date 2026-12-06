@@ -26,6 +26,13 @@ const FRAME_MAT = new THREE.MeshStandardMaterial({
 });
 
 let layoutQueued = false;
+let nextPhotoIndex = 0;
+let firstPhoto = null;
+let firstPhotoIndex = Infinity;
+
+export function getFirstPhoto() {
+    return firstPhoto;
+}
 
 export function initPhotos() {
     mainGroup.add(photoMeshGroup);
@@ -82,12 +89,13 @@ async function readManifest(url) {
 
 /** 加载一张图；无论成功失败都 resolve，这样调用方可以等「全部尝试完毕」。 */
 function loadPhoto(url) {
+    const index = nextPhotoIndex++;
     return new Promise((resolve) => {
         textureLoader.load(
             url,
             (texture) => {
                 texture.colorSpace = THREE.SRGBColorSpace;
-                addPhotoToScene(texture);
+                addPhotoToScene(texture, index);
                 resolve(true);
             },
             undefined,
@@ -99,7 +107,7 @@ function loadPhoto(url) {
     });
 }
 
-export function addPhotoToScene(texture) {
+function addPhotoToScene(texture, index = Infinity) {
     if (photoCount() >= CONFIG.photos.maxCount) {
         texture.dispose();
         return false;
@@ -127,6 +135,10 @@ export function addPhotoToScene(texture) {
     group.add(frame, photo);
     group.scale.setScalar(0.8);
 
+    if (index < firstPhotoIndex) {
+        firstPhotoIndex = index;
+        firstPhoto = texture.image;
+    }
     photoMeshGroup.add(group);
     particleSystem.push(new Particle(group, 'PHOTO'));
 
@@ -189,12 +201,13 @@ export function handleImageUpload(event) {
     files.slice(0, room).forEach((file) => {
         // 用 object URL 而不是 FileReader 的 base64：后者会把整张图以字符串
         // 形式多留一份在内存里，选文件夹时很容易把内存吃满。
+        const index = nextPhotoIndex++;
         const url = URL.createObjectURL(file);
         textureLoader.load(
             url,
             (texture) => {
                 texture.colorSpace = THREE.SRGBColorSpace;
-                addPhotoToScene(texture);
+                addPhotoToScene(texture, index);
                 URL.revokeObjectURL(url);
             },
             undefined,

@@ -7,11 +7,13 @@
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { mainGroup, camera, clock } from './scene.js';
+import { scene, mainGroup, camera, clock } from './scene.js';
 import { Particle, particleSystem, registerInstancedMesh } from './particle.js';
 import { createCaneTexture } from './utils.js';
 
 let star = null;
+const tint = new THREE.Color();
+const tintTarget = new THREE.Color();
 
 export function createTree() {
     const caneCurve = new THREE.CatmullRomCurve3([
@@ -57,6 +59,10 @@ export function createTree() {
     ];
 
     // InstancedMesh 的容量必须提前确定，所以先掷骰子决定每种各有几个
+    if (CONFIG.colors.treeGradient) {
+        for (const material of [mat.gold, mat.green, mat.red]) material.color.setHex(0xffffff);
+    }
+
     const assignments = rollKinds(kinds, CONFIG.particles.count);
 
     kinds.forEach((kind, k) => {
@@ -69,7 +75,21 @@ export function createTree() {
             const holder = new THREE.Object3D();
             holder.scale.setScalar(0.4 + Math.random() * 0.5);
             holder.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-            particleSystem.push(new Particle(holder, kind.type, false, { mesh: instanced, index: i }));
+            const particle = new Particle(holder, kind.type, false, { mesh: instanced, index: i });
+            particleSystem.push(particle);
+            if (CONFIG.colors.treeGradient && kind.type !== 'CANE') {
+                const height = particle.posTree.y / CONFIG.particles.treeHeight + 0.5;
+                const [base, middle, tip] = CONFIG.colors.treeGradient;
+                const [pink, white] = CONFIG.colors.treeHighlights;
+                if (kind.type === 'RED' || kind.type === 'GOLD_SPHERE') {
+                    tint.setHex(kind.type === 'RED' ? pink : white);
+                } else if (height < 0.5) {
+                    tint.setHex(base).lerp(tintTarget.setHex(middle), height * 2);
+                } else {
+                    tint.setHex(middle).lerp(tintTarget.setHex(tip), height * 2 - 1);
+                }
+                instanced.setColorAt(i, tint);
+            }
         }
     });
 
@@ -166,4 +186,35 @@ export function createDust() {
         holder.scale.setScalar(0.5 + Math.random());
         particleSystem.push(new Particle(holder, 'DUST', true, { mesh: instanced, index: i }));
     }
+}
+
+
+/** 为贺卡生成树形定格，借用实时场景的材质与环境贴图。 */
+export function createCardTree() {
+    const cardScene = new THREE.Scene();
+    cardScene.background = scene.background;
+    cardScene.environment = scene.environment;
+    for (const child of [...scene.children, ...mainGroup.children]) {
+        if (child.isLight) cardScene.add(child.clone());
+    }
+    const cardStar = star.clone();
+    cardStar.rotation.set(0, 0, 0);
+    cardScene.add(cardStar);
+
+    const meshes = new Map();
+    const matrix = new THREE.Matrix4();
+    const scale = new THREE.Vector3();
+    for (const particle of particleSystem) {
+        if (particle.isDust || !particle.instanced) continue;
+        const { mesh, index } = particle.instanced;
+        if (!meshes.has(mesh)) {
+            const copy = mesh.clone();
+            meshes.set(mesh, copy);
+            cardScene.add(copy);
+        }
+        matrix.compose(particle.posTree, particle.mesh.quaternion, scale.setScalar(particle.baseScale));
+        meshes.get(mesh).setMatrixAt(index, matrix);
+    }
+
+    return cardScene;
 }

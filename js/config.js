@@ -69,12 +69,16 @@ export const CONFIG = {
 };
 
 /**
- * 风格预设：用 URL 参数切换整棵树的配色，?style=pink / anime / ice，不带参数为经典金绿。
+ * 风格预设：用 URL 参数切换整棵树的配色，?style=pink / anime / ice / purple，不带参数为经典金绿。
  * gold = 装饰球+相框，green = 树身方块，red = 点缀球，bg/fog = 背景。
  */
 const STYLE_PRESETS = {
     pink:  { bg: 0x2b0a1e, fog: 0x2b0a1e, champagneGold: 0xffb7d5, deepGreen: 0x7a1f4d, accentRed: 0xff5c8a },
     anime: { bg: 0x2b4a73, fog: 0x2b4a73, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81 },
+    purple: {
+        bg: 0x150a2b, fog: 0x150a2b, champagneGold: 0xc593ff, deepGreen: 0xa878ff, accentRed: 0xff68c7,
+        treeGradient: [0x834dff, 0x639dff, 0xff84d6], treeHighlights: [0xff79cb, 0xf7efff],
+    },
     ice:   { bg: 0x04101f, fog: 0x04101f, champagneGold: 0xdfe9ff, deepGreen: 0x0d3b4c, accentRed: 0x6fd3ff },
 };
 

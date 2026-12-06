@@ -386,6 +386,10 @@ input[type='file'] {
     font-weight: 700;
 }
 
+#greeting-to.name-assembling {
+    opacity: 0;
+}
+
 #greeting-message {
     font-size: clamp(14px, 2.4vw, 23px);
 }

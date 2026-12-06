@@ -10,6 +10,7 @@ import { updateParticles } from './particle.js';
 import { initGestures } from './gestures.js';
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
+import { prepareNameIntro, updateNameIntro } from './name-intro.js';
 import { particleSystem } from './particle.js';
 
 function boot() {
@@ -28,6 +29,7 @@ function boot() {
     createSnow();
     initPhotos();
     initUI();
+    if (!isDemoMode()) prepareNameIntro();
 
     // 关键：先让画面动起来再做别的。
     // 旧版本要 await 完 MediaPipe 才调 animate()，模型下载失败就是一片永久黑屏。
@@ -69,6 +71,7 @@ function animate() {
     updateStar();
 
     controls.update();
+    updateNameIntro();
     composer.render();
 }
 

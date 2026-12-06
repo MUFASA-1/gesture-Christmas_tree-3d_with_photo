@@ -1,10 +1,8 @@
-/**
- * 把当前画面导出成一张可以直接发出去的图片。
- *
- * 用户把自己的照片挂上树之后，最自然的下一步就是截图分享 —— 与其让他们
- * 用系统截图拍到一堆按钮，不如直接给一张干净的、带标题的成品图。
- */
-import { composer, renderer } from './scene.js';
+import * as THREE from 'three';
+import { renderer } from './scene.js';
+import { createCardTree } from './tree.js';
+import { getFirstPhoto } from './photos.js';
+import { greeting, splitGraphemes } from './greeting.js';
 
 const TITLE = 'Merry Christmas';
 const WATERMARK = '✦ Merry Christmas ✦';
@@ -15,16 +13,12 @@ const WATERMARK = '✦ Merry Christmas ✦';
 export async function saveImage() {
     const gl = renderer.domElement;
 
-    // WebGL 默认会在合成后清空绘制缓冲，所以必须在同一个任务里先重绘再取像素
-    composer.render();
-
     const canvas = document.createElement('canvas');
     canvas.width = gl.width;
     canvas.height = gl.height;
     const ctx = canvas.getContext('2d');
 
-    ctx.drawImage(gl, 0, 0);
-    drawTitle(ctx, canvas.width, canvas.height);
+    drawCard(ctx, gl, getFirstPhoto());
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) return false;
@@ -59,105 +53,125 @@ function isIOS() {
     return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
-function drawTitle(ctx, width, height) {
-    const scale = width / 1600;
+function drawCard(ctx, gl, photo) {
+    const { width, height } = gl;
+    const unit = Math.min(width, height) / 720;
+    const margin = 34 * unit;
+    const titleSize = 48 * unit;
+    const titleY = margin + titleSize / 2;
+    const cardBottom = height - 62 * unit;
+    const nameStyle = getComputedStyle(document.getElementById('greeting-to'));
+    const messageStyle = getComputedStyle(document.getElementById('greeting-message'));
+    const name = greeting.to;
+    ctx.font = `${messageStyle.fontWeight} ${titleSize * 0.4}px ${messageStyle.fontFamily}`;
+    const messageLines = wrapLine(ctx, greeting.message, width - 3 * margin);
+    const messageHeight = titleSize * 0.5;
+    const nameHeight = name ? titleSize * 0.75 : 0;
+    const greetingHeight = nameHeight + messageLines.length * messageHeight;
+    const panelTop = titleY + titleSize * 0.8;
+    const bodyTop = panelTop + (greetingHeight ? greetingHeight + 32 * unit : 0);
+    const bodyHeight = cardBottom - bodyTop;
+    const treeWidth = photo ? width * 0.48 : width;
+    const photoWidth = width - treeWidth - margin * 1.35;
 
-    ctx.textAlign = 'center';
-    ctx.shadowColor = 'rgba(252, 238, 167, 0.5)';
-    ctx.shadowBlur = 40 * scale;
+    renderTree(ctx, gl, treeWidth, bodyTop, bodyHeight);
 
-    const size = Math.round(52 * scale);
-    ctx.font = `400 ${size}px Cinzel, "Times New Roman", serif`;
-    ctx.letterSpacing = `${Math.round(6 * scale)}px`;
-
-    const gradient = ctx.createLinearGradient(0, 60 * scale, 0, 60 * scale + size);
-    gradient.addColorStop(0, '#ffffff');
-    gradient.addColorStop(1, '#eebb66');
-    ctx.fillStyle = gradient;
-    const card = document.getElementById('greeting');
-    if (card.hidden) {
-        ctx.fillText(TITLE, width / 2, (60 + 52) * scale);
-    } else {
-        const heading = document.querySelector('#ui-layer h1');
-        const style = getComputedStyle(heading);
-        const box = heading.getBoundingClientRect();
-        const ratio = width / renderer.domElement.clientWidth;
-        ctx.save();
-        ctx.scale(ratio, ratio);
-        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        ctx.letterSpacing = style.letterSpacing;
-        const color = ctx.createLinearGradient(0, box.top, 0, box.bottom);
-        color.addColorStop(0, '#ffffff');
-        color.addColorStop(1, '#eebb66');
-        ctx.fillStyle = color;
-        ctx.textBaseline = 'middle';
-        ctx.fillText(TITLE, box.left + box.width / 2, box.top + box.height / 2, width / ratio - 16);
-        ctx.restore();
-    }
-
-    ctx.shadowBlur = 0;
-    ctx.letterSpacing = '0px';
-    drawGreeting(ctx, width / renderer.domElement.clientWidth);
-
-    ctx.font = `400 ${Math.round(14 * scale)}px ui-monospace, Menlo, monospace`;
-    ctx.fillStyle = 'rgba(212, 175, 55, 0.35)';
-    ctx.textAlign = 'right';
-    ctx.fillText(WATERMARK, width - 28 * scale, height - 24 * scale);
-}
-
-
-function drawGreeting(ctx, ratio) {
-    const card = document.getElementById('greeting');
-    if (card.hidden) return;
-
-    const box = card.getBoundingClientRect();
-    const style = getComputedStyle(card);
-    ctx.save();
-    ctx.scale(ratio, ratio);
+    ctx.strokeStyle = 'rgba(255, 219, 144, 0.48)';
+    ctx.lineWidth = unit;
     ctx.beginPath();
-    ctx.roundRect(box.x, box.y, box.width, box.height, parseFloat(style.borderRadius));
-    ctx.save();
-    ctx.clip();
-    if ('filter' in ctx) {
-        ctx.filter = `blur(${4 * ratio}px)`;
-        ctx.drawImage(renderer.domElement, 0, 0, ctx.canvas.width / ratio, ctx.canvas.height / ratio);
-        ctx.filter = 'none';
-    }
-    ctx.fillStyle = style.backgroundColor;
-    ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = style.borderColor;
+    ctx.roundRect(13 * unit, 13 * unit, width - 26 * unit, height - 26 * unit, 12 * unit);
     ctx.stroke();
 
-    ctx.fillStyle = style.color;
-    ctx.shadowColor = 'rgba(255, 192, 91, 0.55)';
-    ctx.shadowBlur = 8 * ratio;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const paragraph of card.querySelectorAll('p:not([hidden])')) {
-        const textStyle = getComputedStyle(paragraph);
-        ctx.font = `${textStyle.fontWeight} ${textStyle.fontSize} ${textStyle.fontFamily}`;
-        ctx.direction = textStyle.direction;
+    ctx.font = `400 ${titleSize}px Cinzel, "Times New Roman", serif`;
+    ctx.letterSpacing = `${3 * unit}px`;
+    const gold = ctx.createLinearGradient(0, titleY - titleSize / 2, 0, titleY + titleSize / 2);
+    gold.addColorStop(0, '#fff8e5');
+    gold.addColorStop(1, '#eebb66');
+    ctx.fillStyle = gold;
+    ctx.fillText(TITLE, width / 2, titleY, width - margin * 2);
+    ctx.letterSpacing = '0px';
 
-        // 直接读取浏览器换行位置，让窄屏 PNG 和页面使用同样的断行。
-        const node = paragraph.firstChild;
-        const range = document.createRange();
-        const lines = new Map();
-        const top = paragraph.getBoundingClientRect().top;
-        const lineHeight = parseFloat(textStyle.lineHeight);
-        let offset = 0;
-        for (const character of node.textContent) {
-            range.setStart(node, offset);
-            offset += character.length;
-            range.setEnd(node, offset);
-            const rect = range.getBoundingClientRect();
-            if (rect.height === 0) continue;
-            const row = Math.floor((rect.top + rect.height / 2 - top) / lineHeight);
-            lines.set(row, (lines.get(row) ?? '') + character);
+    if (greetingHeight) {
+        const panel = getComputedStyle(document.getElementById('greeting'));
+        ctx.beginPath();
+        ctx.roundRect(margin, panelTop, width - margin * 2, greetingHeight + 20 * unit, 12 * unit);
+        ctx.fillStyle = panel.backgroundColor;
+        ctx.fill();
+        ctx.strokeStyle = panel.borderColor;
+        ctx.stroke();
+        ctx.fillStyle = panel.color;
+        ctx.shadowColor = 'rgba(255, 192, 91, 0.55)';
+        ctx.shadowBlur = 8 * unit;
+        let y = panelTop + 10 * unit;
+        if (name) {
+            ctx.font = `${nameStyle.fontWeight} ${titleSize * 0.6}px ${nameStyle.fontFamily}`;
+            ctx.fillText(name, width / 2, y + nameHeight / 2, width - margin * 3);
+            y += nameHeight;
         }
-        for (const [row, line] of lines) {
-            ctx.fillText(line.trim(), box.left + box.width / 2, top + (row + 0.5) * lineHeight);
+        ctx.font = `${messageStyle.fontWeight} ${titleSize * 0.4}px ${messageStyle.fontFamily}`;
+        for (const line of messageLines) {
+            ctx.fillText(line, width / 2, y + messageHeight / 2);
+            y += messageHeight;
+        }
+        ctx.shadowBlur = 0;
+    }
+
+    if (photo) drawPhoto(ctx, photo, treeWidth, bodyTop, photoWidth, bodyHeight, unit);
+
+    ctx.textAlign = 'right';
+    ctx.font = `400 ${13 * unit}px ui-monospace, Menlo, monospace`;
+    ctx.fillStyle = 'rgba(255, 227, 173, 0.65)';
+    ctx.fillText(WATERMARK, width - margin, height - margin);
+}
+
+function renderTree(ctx, gl, areaWidth, areaTop, areaHeight) {
+    const cardScene = createCardTree();
+    const density = Math.min(areaWidth / 22, areaHeight / 30);
+    const left = -areaWidth / 2 / density;
+    const top = (areaTop + areaHeight / 2) / density + 0.6;
+    const camera = new THREE.OrthographicCamera(
+        left, left + gl.width / density, top, top - gl.height / density, 0.1, 200
+    );
+    camera.position.z = 60;
+    try {
+        // 在同一个任务里读取 WebGL 缓冲，且不切换实时场景的粒子状态。
+        renderer.render(cardScene, camera);
+        ctx.drawImage(gl, 0, 0);
+    } finally {
+        for (const child of cardScene.children) {
+            if (child.isInstancedMesh) child.dispose();
         }
     }
-    ctx.restore();
+}
+
+function drawPhoto(ctx, photo, left, top, width, height, unit) {
+    const padding = 7 * unit;
+    const fit = Math.min((width - padding * 2) / photo.width, (height - padding * 2) / photo.height);
+    const w = photo.width * fit;
+    const h = photo.height * fit;
+    const x = left + (width - w) / 2;
+    const y = top + (height - h) / 2;
+    ctx.beginPath();
+    ctx.roundRect(x - padding, y - padding, w + padding * 2, h + padding * 2, 7 * unit);
+    ctx.fillStyle = 'rgba(255, 233, 189, 0.12)';
+    ctx.strokeStyle = '#e7bb72';
+    ctx.fill();
+    ctx.stroke();
+    ctx.drawImage(photo, x, y, w, h);
+}
+
+function wrapLine(ctx, text, maxWidth) {
+    const lines = [];
+    let line = '';
+    for (const character of splitGraphemes(text)) {
+        if (line && ctx.measureText(line + character).width > maxWidth) {
+            lines.push(line.trim());
+            line = '';
+        }
+        line += character;
+    }
+    if (line) lines.push(line.trim());
+    return lines;
 }
