@@ -230,7 +230,7 @@ input[type='file'] {
 }
 
 /* ============ 小屏适配 ============ */
-@media (max-width: 720px) {
+@media (max-width: 1280px) {
     .controls-wrapper {
         top: auto;
         bottom: 20px;
@@ -240,14 +240,13 @@ input[type='file'] {
     }
 
     .btn-group { justify-content: stretch; }
-    .upload-btn { flex: 1; }
+    .upload-btn { flex: 1; min-width: 0; padding-inline: 8px; }
     .hint-text { text-align: center; }
 
     #webcam-wrapper {
         width: 140px;
         height: 105px;
-        bottom: auto;
-        top: 20px;
+        bottom: 150px;
         left: 20px;
     }
 }
@@ -362,25 +361,43 @@ input[type='file'] {
 }
 
 #greeting {
-    color: #fff3d8;
-    text-shadow: 0 1px 8px #000;
-    max-width: min(92vw, 40rem);
-    margin: 0 auto;
+    box-sizing: border-box;
+    max-width: min(calc(100vw - 24px), 44rem);
+    margin: clamp(6px, 1.2vh, 12px) auto 0;
+    padding: 6px 16px 8px;
+    border: 1px solid rgba(255, 219, 144, 0.45);
+    border-radius: 14px;
+    background-color: rgba(20, 13, 23, 0.78);
+    backdrop-filter: blur(4px);
+    color: #ffe4a3;
     text-align: center;
+    text-shadow: 0 0 8px rgba(255, 192, 91, 0.55);
+    font-family: 'Cinzel', 'Times New Roman', serif;
 }
 
 #greeting p {
-    margin: 0.25rem 0;
-    font-size: clamp(0.75rem, 3vw, 1.1rem);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    margin: 0;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+#greeting-to {
+    font-size: clamp(18px, 3.6vw, 34px);
+    font-weight: 700;
+}
+
+#greeting-message {
+    font-size: clamp(14px, 2.4vw, 23px);
+}
+
+#greeting-to:not([hidden]) + #greeting-message {
+    margin-top: 4px;
 }
 
 .music-controls {
     position: fixed;
     top: 14px;
-    right: 14px;
+    left: 14px;
     z-index: 999;
     display: flex;
     align-items: center;
@@ -421,7 +438,7 @@ input[type='file'] {
 @media (max-width: 720px) {
     .music-controls {
         top: 4px;
-        right: 8px;
+        left: 8px;
     }
 
     .music-controls #music-btn {
@@ -432,5 +449,11 @@ input[type='file'] {
 
     .music-controls button {
         height: 32px;
+    }
+}
+
+@media (max-width: 420px) {
+    #ui-layer:has(#greeting:not([hidden])) h1 {
+        letter-spacing: 2px;
     }
 }

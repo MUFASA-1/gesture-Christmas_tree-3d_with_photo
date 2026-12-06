@@ -6,8 +6,6 @@
  */
 import { composer, renderer } from './scene.js';
 
-import { greeting } from './greeting.js';
-
 const TITLE = 'Merry Christmas';
 const WATERMARK = '✦ Merry Christmas ✦';
 
@@ -76,21 +74,90 @@ function drawTitle(ctx, width, height) {
     gradient.addColorStop(0, '#ffffff');
     gradient.addColorStop(1, '#eebb66');
     ctx.fillStyle = gradient;
-    ctx.fillText(TITLE, width / 2, (60 + 52) * scale);
+    const card = document.getElementById('greeting');
+    if (card.hidden) {
+        ctx.fillText(TITLE, width / 2, (60 + 52) * scale);
+    } else {
+        const heading = document.querySelector('#ui-layer h1');
+        const style = getComputedStyle(heading);
+        const box = heading.getBoundingClientRect();
+        const ratio = width / renderer.domElement.clientWidth;
+        ctx.save();
+        ctx.scale(ratio, ratio);
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        ctx.letterSpacing = style.letterSpacing;
+        const color = ctx.createLinearGradient(0, box.top, 0, box.bottom);
+        color.addColorStop(0, '#ffffff');
+        color.addColorStop(1, '#eebb66');
+        ctx.fillStyle = color;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(TITLE, box.left + box.width / 2, box.top + box.height / 2, width / ratio - 16);
+        ctx.restore();
+    }
 
     ctx.shadowBlur = 0;
     ctx.letterSpacing = '0px';
-    ctx.fillStyle = '#fff3d8';
-    ctx.font = `400 ${Math.round(36 * scale)}px system-ui, sans-serif`;
-    let y = 163 * scale;
-    for (const line of [greeting.to, greeting.message]) {
-        if (!line) continue;
-        ctx.fillText(line, width / 2, y, width * 0.9);
-        y += 45 * scale;
-    }
+    drawGreeting(ctx, width / renderer.domElement.clientWidth);
 
     ctx.font = `400 ${Math.round(14 * scale)}px ui-monospace, Menlo, monospace`;
     ctx.fillStyle = 'rgba(212, 175, 55, 0.35)';
     ctx.textAlign = 'right';
     ctx.fillText(WATERMARK, width - 28 * scale, height - 24 * scale);
+}
+
+
+function drawGreeting(ctx, ratio) {
+    const card = document.getElementById('greeting');
+    if (card.hidden) return;
+
+    const box = card.getBoundingClientRect();
+    const style = getComputedStyle(card);
+    ctx.save();
+    ctx.scale(ratio, ratio);
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, box.width, box.height, parseFloat(style.borderRadius));
+    ctx.save();
+    ctx.clip();
+    if ('filter' in ctx) {
+        ctx.filter = `blur(${4 * ratio}px)`;
+        ctx.drawImage(renderer.domElement, 0, 0, ctx.canvas.width / ratio, ctx.canvas.height / ratio);
+        ctx.filter = 'none';
+    }
+    ctx.fillStyle = style.backgroundColor;
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = style.borderColor;
+    ctx.stroke();
+
+    ctx.fillStyle = style.color;
+    ctx.shadowColor = 'rgba(255, 192, 91, 0.55)';
+    ctx.shadowBlur = 8 * ratio;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const paragraph of card.querySelectorAll('p:not([hidden])')) {
+        const textStyle = getComputedStyle(paragraph);
+        ctx.font = `${textStyle.fontWeight} ${textStyle.fontSize} ${textStyle.fontFamily}`;
+        ctx.direction = textStyle.direction;
+
+        // 直接读取浏览器换行位置，让窄屏 PNG 和页面使用同样的断行。
+        const node = paragraph.firstChild;
+        const range = document.createRange();
+        const lines = new Map();
+        const top = paragraph.getBoundingClientRect().top;
+        const lineHeight = parseFloat(textStyle.lineHeight);
+        let offset = 0;
+        for (const character of node.textContent) {
+            range.setStart(node, offset);
+            offset += character.length;
+            range.setEnd(node, offset);
+            const rect = range.getBoundingClientRect();
+            if (rect.height === 0) continue;
+            const row = Math.floor((rect.top + rect.height / 2 - top) / lineHeight);
+            lines.set(row, (lines.get(row) ?? '') + character);
+        }
+        for (const [row, line] of lines) {
+            ctx.fillText(line.trim(), box.left + box.width / 2, top + (row + 0.5) * lineHeight);
+        }
+    }
+    ctx.restore();
 }

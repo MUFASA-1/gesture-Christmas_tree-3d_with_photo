@@ -49,6 +49,9 @@ export function initScene() {
     setupPostProcessing();
 
     window.addEventListener('resize', onResize);
+
+    const greeting = document.getElementById('greeting');
+    new ResizeObserver(updateGreetingFraming).observe(greeting);
 }
 
 function setupEnvironment() {
@@ -118,8 +121,26 @@ function setupPostProcessing() {
 }
 
 function onResize() {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+    updateGreetingFraming();
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function updateGreetingFraming() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const greeting = document.getElementById('greeting');
+    camera.aspect = width / height;
+
+    if (greeting.hidden) {
+        camera.zoom = 1;
+        camera.clearViewOffset();
+        return;
+    }
+
+    // 默认镜头下，树顶约在画幅的 16%。短屏上为祝福留出空间。
+    const safeTop = greeting.getBoundingClientRect().bottom + 14;
+    const inset = Math.min(height * 0.45, Math.max(0, (safeTop - height * 0.16) / 0.84));
+    camera.zoom = 1 - inset / height;
+    camera.setViewOffset(width, height, 0, -inset / 2, width, height);
 }
