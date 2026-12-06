@@ -2,12 +2,23 @@ import { CONFIG } from './config.js';
 import { glowTexture } from './utils.js';
 
 const animations = new WeakMap();
+const transitions = new WeakMap();
 const rest = 'translate(-50%, -50%)';
 const raisedFrom = 'translate(-50%, calc(-50% + 12px)) scale(.92)';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let sparkMask;
 
-export function presentPhoto(frame, image, onLayout) {
+function transformFrom(frame, origin) {
+    if (!origin) return raisedFrom;
+    const css = getComputedStyle(frame);
+    const x = origin.left + origin.width / 2 - parseFloat(css.left);
+    const y = origin.top + origin.height / 2 - parseFloat(css.top);
+    const sx = Math.max(0.06, origin.width / frame.offsetWidth);
+    const sy = Math.max(0.06, origin.height / frame.offsetHeight);
+    return `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${sx}, ${sy})`;
+}
+
+export function presentPhoto(frame, image, onLayout, transition = null) {
     animations.get(frame)?.cancel();
     const preview = frame.firstElementChild;
     preview.width = image.width;
@@ -18,6 +29,7 @@ export function presentPhoto(frame, image, onLayout) {
     frame.classList.remove('photo-leaving');
     const color = '#' + CONFIG.colors.champagneGold.toString(16).padStart(6, '0');
     onLayout();
+    transitions.set(frame, transition);
 
     const landed = () => {
         if (frame.hidden || frame.inert) return;
@@ -29,7 +41,7 @@ export function presentPhoto(frame, image, onLayout) {
         return;
     }
     const animation = frame.animate([
-        { opacity: 0, transform: raisedFrom },
+        { opacity: transition?.start ? 0.88 : 0, transform: transformFrom(frame, transition?.start) },
         { opacity: 1, transform: rest },
     ], { duration: 800, easing: 'cubic-bezier(.2,.75,.3,1)' });
     animations.set(frame, animation);
@@ -50,13 +62,15 @@ export function dismissPhoto(frame) {
         frame.hidden = true;
         frame.classList.remove('photo-leaving');
         animations.delete(frame);
+        transitions.delete(frame);
     };
     if (reduceMotion.matches) {
         hide();
         return;
     }
+    const destination = transitions.get(frame)?.end();
     const animation = frame.animate([
-        from, { opacity: 0, transform: raisedFrom },
+        from, { opacity: 0, transform: transformFrom(frame, destination) },
     ], { duration: 800, easing: 'ease-in', fill: 'forwards' });
     animations.set(frame, animation);
     animation.finished.then(() => {

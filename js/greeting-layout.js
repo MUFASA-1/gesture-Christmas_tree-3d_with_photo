@@ -1,3 +1,4 @@
+import { CONFIG } from './config.js';
 import { greeting } from './greeting.js';
 
 const panel = document.getElementById('greeting');
@@ -28,10 +29,10 @@ export function contentLayout(withPhoto) {
     const height = innerHeight;
     const top = panel.getBoundingClientRect().bottom + Math.max(10, height * 0.016);
     // 自动隐藏的工具栏不占取景空间，树根保留一小段地平线留白。
-    const bottom = height * (withPhoto ? 0.90 : 0.92);
+    const portrait = width < height;
+    const bottom = height * (withPhoto ? 0.90 : CONFIG.colors.crown && portrait ? 0.905 : 0.92);
     const areaHeight = Math.max(20, bottom - top);
     const centerY = top + areaHeight / 2;
-    const portrait = width < height;
     const treeCenterX = width * (withPhoto ? (portrait ? 0.28 : 0.255) : 0.5);
     const photoWidth = width * (portrait ? 0.36 : 0.41) - 8;
     const treeWidth = width * (withPhoto ? (portrait ? 0.53 : 0.48) : 0.94);

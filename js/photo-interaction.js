@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { STATE } from './config.js';
-import { camera, mainGroup, renderer, setCardFraming } from './scene.js';
+import { CONFIG, STATE } from './config.js';
+import { camera, mainGroup, renderer, setCardFraming, settledCardCamera } from './scene.js';
 import { particleSystem } from './particle.js';
 import { updateDwell } from './hand-tracking.js';
 
@@ -48,12 +48,39 @@ export function photoAt(x, y, expansion = 1.3, only = null) {
     return target;
 }
 
+function screenBounds(mesh, viewCamera) {
+    viewCamera.updateMatrixWorld();
+    mesh.updateWorldMatrix(true, false);
+    const { width, height } = mesh.userData.photo;
+    const corner = new THREE.Vector3();
+    const points = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, y]) => {
+        corner.set(x * width / 2, y * height / 2, 0).applyMatrix4(mesh.matrixWorld).project(viewCamera);
+        return [(corner.x + 1) * innerWidth / 2, (1 - corner.y) * innerHeight / 2, corner.z];
+    });
+    if (points.some(point => point.some(value => !Number.isFinite(value)) || Math.abs(point[2]) > 1)) return null;
+    const left = Math.min(...points.map(point => point[0]));
+    const top = Math.min(...points.map(point => point[1]));
+    return {
+        left, top, width: Math.max(...points.map(point => point[0])) - left,
+        height: Math.max(...points.map(point => point[1])) - top,
+    };
+}
+
+function photoTransition(target) {
+    if (!CONFIG.colors.crown) return null;
+    return {
+        start: screenBounds(target, camera),
+        end: () => screenBounds(target, settledCardCamera()),
+    };
+}
+
 export function showPhoto(target) {
     if (!target) return;
     const image = target.userData.photo.image;
+    const transition = photoTransition(target);
     hideCard();
     selected = target;
-    presentPhoto(view, image, () => setCardFraming(view, true));
+    presentPhoto(view, image, () => setCardFraming(view, true), transition);
     const bounds = view.getBoundingClientRect();
     const x = (STATE.hand.x + 1) * innerWidth / 2;
     const y = (STATE.hand.y + 1) * innerHeight / 2;
@@ -129,7 +156,7 @@ export function initPhotoClicks(showCard) {
             else showPhoto(photo);
         } else {
             closePhoto();
-            showCard(photo.userData.photo.image);
+            showCard(photo.userData.photo.image, photoTransition(photo));
         }
     });
 }

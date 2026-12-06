@@ -15,9 +15,9 @@ let photosReady = false;
 let pendingCard = false;
 let revealed = false;
 
-export function showCard(image = getFirstPhoto()) {
+export function showCard(image = getFirstPhoto(), transition = null) {
     if (!image) return;
-    presentPhoto(frame, image, () => setCardFraming(frame, true));
+    presentPhoto(frame, image, () => setCardFraming(frame, true), transition);
     clearTimeout(photoTimer);
     photoTimer = setTimeout(hideCard, 5200);
 }

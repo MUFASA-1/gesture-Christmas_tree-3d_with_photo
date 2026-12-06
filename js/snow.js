@@ -12,7 +12,9 @@ export function createSnow() {
     const far = tint.clone().lerp(new THREE.Color(0xffffff), 0.55);
     layers.push(createLayer(Math.round(count * 0.62), far, 0.23, 0.63, -31, 12, 1.5, 3.4));
     if (CONFIG.activeQuality !== 'low') {
-        layers.push(createLayer(Math.round(count * 0.13), tint, 0.43, 0.63 * glowStrength(), 7, 20, 3.7, 6));
+        const crown = CONFIG.colors.crown;
+        layers.push(createLayer(Math.round(count * (crown ? 0.085 : 0.13)), tint,
+            crown ? 0.47 : 0.43, (crown ? 0.74 : 0.63) * glowStrength(), 7, 20, 3.7, 6));
     }
 }
 

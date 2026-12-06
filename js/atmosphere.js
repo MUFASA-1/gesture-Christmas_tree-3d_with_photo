@@ -100,7 +100,8 @@ function paintRibbon(canvas, band, palette) {
         const bottom = 0.68 + Math.sin(x * Math.PI * 2 + phase) * 0.17
             + Math.sin(x * Math.PI * 4 + 0.7 + phase) * 0.048;
         const rays = 0.77 + Math.sin(x * 105 + Math.sin(x * 22) * 3) * 0.13 + Math.sin(x * 219) * 0.06;
-        const edge = Math.sin(x * Math.PI) ** 0.75;
+        const clearCenter = CONFIG.colors.crown ? 1 - 0.83 * Math.exp(-(((x - 0.50) / 0.17) ** 2)) : 1;
+        const edge = Math.sin(x * Math.PI) ** 0.75 * clearCenter;
         for (let row = 0; row < canvas.height; row++) {
             const height = bottom - row / (canvas.height - 1);
             const rim = Math.exp(-((height / 0.038) ** 2));

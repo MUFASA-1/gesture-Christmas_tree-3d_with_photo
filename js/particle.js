@@ -12,38 +12,43 @@ const FOCUS_WORLD_POS = new THREE.Vector3(0, 2, 35);
 export const particleSystem = [];
 
 export class Particle {
-    constructor(mesh, type, isDust = false) {
+    constructor(mesh, type, isDust = false, placement = null) {
         this.mesh = mesh;
         this.type = type;
         this.isDust = isDust;
         this.baseScale = mesh.scale.x;
         this.posTree = new THREE.Vector3();
         this.posScatter = new THREE.Vector3();
-        this.phase = Math.random() * Math.PI * 2;
-        this.calculatePositions();
+        const random = placement?.random ?? Math.random;
+        this.phase = random() * Math.PI * 2;
+        this.calculatePositions(random, placement?.position);
         if (type !== 'PHOTO') {
             this.mesh.position.copy(this.posScatter);
             this.mesh.scale.setScalar(0);
         }
     }
 
-    calculatePositions() {
+    calculatePositions(random, position) {
         // 两条松散旋臂和薄厚不一的盘面，给散开的星尘一个清楚的轮廓。
-        const radius = 2 + Math.sqrt(Math.random()) * (this.isDust ? 23 : 19);
-        const arm = Math.random() < 0.5 ? Math.PI : 0;
-        const angle = arm + radius * 0.28 + (Math.random() - 0.5) * 1.4;
+        const radius = 2 + Math.sqrt(random()) * (this.isDust ? 23 : 19);
+        const arm = random() < 0.5 ? Math.PI : 0;
+        const angle = arm + radius * 0.28 + (random() - 0.5) * 1.4;
         const x = Math.cos(angle) * radius;
         const y = Math.sin(angle) * radius;
-        this.posScatter.set(x, y * 0.53 + 2, y * 0.3 + (Math.random() - 0.5) * 4);
+        this.posScatter.set(x, y * 0.53 + 2, y * 0.3 + (random() - 0.5) * 4);
         if (this.type === 'PHOTO') return;
+        if (position) {
+            this.posTree.copy(position);
+            return;
+        }
 
         const { treeHeight, treeRadius } = CONFIG.particles;
-        const level = Math.pow(Math.random(), 0.8);
-        const treeAngle = level * Math.PI * 2 * 3 + (Math.random() - 0.5) * 0.9;
+        const level = Math.pow(random(), 0.8);
+        const treeAngle = level * Math.PI * 2 * 3 + (random() - 0.5) * 0.9;
         // 用较宽的散布填满圆锥，三圈主走向只保留为密度变化。
-        const spread = treeAngle + (Math.random() < 0.74 ? Math.random() * Math.PI * 2 : 0);
-        const height = (level - 0.5) * treeHeight + (Math.random() - 0.5) * 0.5;
-        const r = Math.max(treeRadius * (1 - level), 0.5) * (0.78 + Math.random() * 0.26);
+        const spread = treeAngle + (random() < 0.74 ? random() * Math.PI * 2 : 0);
+        const height = (level - 0.5) * treeHeight + (random() - 0.5) * 0.5;
+        const r = Math.max(treeRadius * (1 - level), 0.5) * (0.78 + random() * 0.26);
         this.posTree.set(Math.cos(spread) * r, height, Math.sin(spread) * r);
     }
 

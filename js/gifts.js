@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { contactShadowTexture } from './photo-frame.js';
 import { CONFIG } from './config.js';
+import { glowTexture, seededRandom } from './utils.js';
 
-export function createGifts() {
-    const palette = [0x5b3e8c, 0x8c5a86, 0xc9a66b, 0x3e5c8c];
+const palette = [0x5b3e8c, 0x8c5a86, 0xc9a66b, 0x3e5c8c];
+
+function arrangeRingGifts() {
     const specs = [];
     for (const { count, radius, phase, scale } of [
         { count: 12, radius: 5.7, phase: 0.22, scale: 1.03 },
@@ -29,6 +31,72 @@ export function createGifts() {
             turn: lower.turn + 0.63, color: palette[(palette.indexOf(lower.color) + 1) % palette.length],
         });
     }
+    return { specs, groundCount };
+}
+
+function arrangeClusterGifts(seed) {
+    const random = seededRandom(seed + 108);
+    const clusters = [
+        // x、z、包裹基准宽度。较大的前排盒子之间留出视线通道。
+        [[-6.6, 3.6, 1.4], [-5.35, 5.35, 2.12], [-3.5, 6.7, 1.55], [-7.0, 1.75, 1.02],
+            [-4.7, 3.65, 1.25], [-2.65, 4.65, 1.32], [-5.0, 1.85, 1.27],
+            [-3.13, 2.9, 1.15], [-1.5, 5.95, 0.96], [-6.25, 0.35, 0.91]],
+        [[5.45, 5.1, 2.22], [7.08, 3.3, 1.42], [3.55, 6.78, 1.76], [1.45, 7.25, 0.98],
+            [5.19, 3.1, 1.36], [3.37, 4.65, 1.37], [1.35, 5.55, 1.35],
+            [6.7, 1.56, 1.06], [4.53, 1.35, 1.21], [2.4, 2.76, 1.12]],
+        [[-4.1, -4.22, 1.3], [-2.42, -5.48, 1.48], [-0.55, -6.23, 1.0],
+            [1.14, -6.2, 1.3], [3.0, -5.83, 1.33], [4.64, -4.34, 1.4],
+            [-2.07, -3.4, 1.18], [0.35, -3.86, 1.37], [2.35, -3.56, 0.94]],
+    ];
+    const specs = [];
+    for (const [cluster, slots] of clusters.entries()) {
+        for (const [slot, [x, z, nominalSize]] of slots.entries()) {
+            const turn = (random() - 0.5) * 0.52;
+            const gift = {
+                x: x + (random() - 0.5) * 0.16,
+                z: z + (random() - 0.5) * 0.16,
+                y: 0, turn, size: nominalSize, height: 0,
+                color: palette[(slot * 3 + cluster) % palette.length],
+                shade: cluster === 2 ? 0.63 + random() * 0.10 : 0.91 + random() * 0.11,
+            };
+            const extentX = (Math.abs(Math.cos(turn)) + 0.88 * Math.abs(Math.sin(turn))) / 2;
+            const extentZ = (Math.abs(Math.sin(turn)) + 0.88 * Math.abs(Math.cos(turn))) / 2;
+            let available = nominalSize;
+            for (const other of specs) {
+                const gapX = Math.abs(gift.x - other.x) - other.extentX * other.size - 0.08;
+                const gapZ = Math.abs(gift.z - other.z) - other.extentZ * other.size - 0.08;
+                available = Math.min(available, Math.max(gapX / extentX, gapZ / extentZ));
+            }
+            gift.size = available;
+            gift.height = gift.size * (0.62 + random() * 0.52);
+            specs.push({ ...gift, extentX, extentZ });
+        }
+    }
+    const groundCount = specs.length;
+    for (const index of [1, 5, 10, 16, 21, 25]) {
+        const lower = specs[index];
+        specs.push({
+            ...lower, y: lower.height, size: lower.size * 0.53, height: lower.size * 0.39,
+            turn: lower.turn + 0.46, color: palette[(palette.indexOf(lower.color) + 1) % palette.length],
+        });
+    }
+    return { specs, groundCount };
+}
+
+function makeFloorGlow() {
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(21.5, 17.2), new THREE.MeshBasicMaterial({
+        color: 0xe8bf86, map: glowTexture(),
+        transparent: true, opacity: 0.40, depthWrite: false,
+    }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(0, -0.045, 1.2);
+    glow.renderOrder = -2;
+    return glow;
+}
+
+export function createGifts() {
+    const crown = CONFIG.colors.crown;
+    const { specs, groundCount } = crown ? arrangeClusterGifts(crown.seed) : arrangeRingGifts();
     const group = new THREE.Group();
     group.position.y = -CONFIG.particles.treeHeight / 2 - 0.92;
     const cube = new THREE.BoxGeometry(1, 1, 1);
@@ -55,18 +123,22 @@ export function createGifts() {
         part.updateMatrix();
         mesh.setMatrixAt(i, matrix.multiplyMatrices(anchor.matrix, part.matrix));
     }
-    specs.forEach(({ x, y, z, size, height, color, turn }, i) => {
+    specs.forEach(({ x, y, z, size, height, color, turn, shade = 1 }, i) => {
         anchor.position.set(x, y, z);
         anchor.rotation.y = turn;
         anchor.updateMatrix();
         if (i < groundCount) place(shadows, i, 0, -0.025, 0, size * 2.0, 1, size * 1.6);
         place(boxes, i, 0, height / 2, 0, size, height, size * 0.88);
-        boxes.setColorAt(i, new THREE.Color(color));
+        boxes.setColorAt(i, new THREE.Color(color).multiplyScalar(shade));
         place(ribbons, i * 2, 0, height / 2, 0, size * 0.15, height + 0.025, size * 0.89);
         place(ribbons, i * 2 + 1, 0, height - 0.035, 0, size + 0.02, 0.09, size * 0.13);
         place(bows, i * 2, -0.16, height + 0.12, 0, 1, 0.47, 0.9, -0.63);
         place(bows, i * 2 + 1, 0.16, height + 0.12, 0, 1, 0.47, 0.9, 0.63);
     });
+    if (crown) {
+        shadows.renderOrder = -1;
+        group.add(makeFloorGlow());
+    }
     group.add(shadows, boxes, ribbons, bows);
     return group;
 }

@@ -136,6 +136,17 @@ export function updateCardFraming(now) {
     if (t === 1) framingTween = null;
 }
 
+export function settledCardCamera() {
+    if (!framingTween) return camera;
+    const destination = framingTween.to;
+    const settled = camera.clone();
+    settled.zoom = destination.zoom;
+    settled.setViewOffset(innerWidth, innerHeight,
+        innerWidth / 2 - destination.x, innerHeight / 2 - destination.y, innerWidth, innerHeight);
+    settled.updateMatrixWorld();
+    return settled;
+}
+
 function applyFraming(next) {
     framing = next;
     camera.zoom = next.zoom;
