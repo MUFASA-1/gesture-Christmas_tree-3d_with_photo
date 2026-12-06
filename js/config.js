@@ -10,13 +10,11 @@ export const CONFIG = {
         champagneGold: 0xffd966,
         deepGreen: 0x03180a,
         accentRed: 0x990000,
+        snowTint: 0xf1dcaf,
+        skyGlow: 0x427052,
     },
 
-    /**
-     * 粒子数量按设备能力分档。
-     * 全部装饰物 + 金尘都走 InstancedMesh，所以数量再大也只有个位数 draw call，
-     * 真正的瓶颈是每帧要在 JS 里合成多少个矩阵 —— 手机上降档就是降这个。
-     */
+    /** 按设备能力分配粒子预算和像素倍率。 */
     quality: {
         high:   { count: 2600, dustCount: 3600, snowCount: 1200, pixelRatio: 2 },
         medium: { count: 2000, dustCount: 2600, snowCount: 900,  pixelRatio: 1.5 },
@@ -71,13 +69,13 @@ export const CONFIG = {
  * gold = 装饰球+相框，green = 树身方块，red = 点缀球，bg/fog = 背景。
  */
 const STYLE_PRESETS = {
-    pink:  { bg: 0x2b0a1e, fog: 0x2b0a1e, champagneGold: 0xffb7d5, deepGreen: 0x7a1f4d, accentRed: 0xff5c8a },
-    anime: { bg: 0x2b4a73, fog: 0x2b4a73, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81 },
+    pink:  { bg: 0x2b0a1e, fog: 0x2b0a1e, champagneGold: 0xffb7d5, deepGreen: 0x7a1f4d, accentRed: 0xff5c8a, snowTint: 0xffcade, skyGlow: 0xc64b8d },
+    anime: { bg: 0x2b4a73, fog: 0x2b4a73, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81, snowTint: 0xb9dcff, skyGlow: 0x80bcea },
     purple: {
-        bg: 0x150a2b, fog: 0x150a2b, champagneGold: 0xc593ff, deepGreen: 0xa878ff, accentRed: 0xff68c7,
+        bg: 0x150a2b, fog: 0x150a2b, champagneGold: 0xc593ff, deepGreen: 0xa878ff, accentRed: 0xff68c7, snowTint: 0xc8b9ff, skyGlow: 0x9461d3,
         treeGradient: [0x834dff, 0x639dff, 0xff84d6], treeHighlights: [0xff79cb, 0xf7efff],
     },
-    ice:   { bg: 0x04101f, fog: 0x04101f, champagneGold: 0xdfe9ff, deepGreen: 0x0d3b4c, accentRed: 0x6fd3ff },
+    ice:   { bg: 0x04101f, fog: 0x04101f, champagneGold: 0xdfe9ff, deepGreen: 0x0d3b4c, accentRed: 0x6fd3ff, snowTint: 0xc6eaff, skyGlow: 0x386f9f },
 };
 
 (function applyStyle() {

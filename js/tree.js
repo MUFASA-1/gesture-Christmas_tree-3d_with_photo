@@ -1,182 +1,143 @@
-/**
- * 树身：装饰物（方块 / 球 / 拐杖糖）、顶端的星星、悬浮金尘。
- *
- * 装饰物和金尘全部走 InstancedMesh：同一种「几何体 + 材质」的组合只提交一次
- * draw call。合起来 3500 个粒子从 3500 次 draw call 降到 6 次，
- * 这是中低端设备能跑满帧的关键。
- */
+/** 树身与星尘使用两批柔光圆点，顶星保留立体轮廓。 */
 import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
 import { scene, mainGroup, camera, clock } from './scene.js';
-import { Particle, particleSystem, registerInstancedMesh } from './particle.js';
-import { createCaneTexture, glowTexture, glowStrength } from './utils.js';
+import { Particle, particleSystem } from './particle.js';
+import { glowTexture, glowStrength } from './utils.js';
 
-let star = null;
-let treeGlows = [];
-const tint = new THREE.Color();
-const tintTarget = new THREE.Color();
+let star;
+let ornaments;
+let dust;
+const starPosition = new THREE.Vector3();
+const white = new THREE.Color(0xffffff);
 
 export function createTree() {
-    const caneCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, -0.5, 0),
-        new THREE.Vector3(0, 0.3, 0),
-        new THREE.Vector3(0.1, 0.5, 0),
-        new THREE.Vector3(0.3, 0.4, 0),
-    ]);
-
-    const geo = {
-        sphere: new THREE.SphereGeometry(0.5, CONFIG.activeQuality === 'high' ? 16 : 10, 8),
-        box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
-        cane: new THREE.TubeGeometry(caneCurve, 10, 0.08, 5, false),
-    };
-
-    const mat = {
-        gold: new THREE.MeshStandardMaterial({
-            color: CONFIG.colors.champagneGold,
-            metalness: 1.0, roughness: 0.1,
-            envMapIntensity: 2.0,
-            emissive: 0x443300, emissiveIntensity: 0.3,
-        }),
-        green: new THREE.MeshStandardMaterial({
-            color: CONFIG.colors.deepGreen,
-            metalness: 0.2, roughness: 0.8,
-            emissive: 0x002200, emissiveIntensity: 0.2,
-        }),
-        red: new THREE.MeshPhysicalMaterial({
-            color: CONFIG.colors.accentRed,
-            metalness: 0.3, roughness: 0.2, clearcoat: 1.0,
-            emissive: 0x330000,
-        }),
-        cane: new THREE.MeshStandardMaterial({ map: createCaneTexture(), roughness: 0.4 }),
-    };
-
-    // 每种装饰物的出现权重，加起来是 1
-    const kinds = [
-        { type: 'BOX',          geo: geo.box,    mat: mat.green, weight: 0.40 },
-        { type: 'GOLD_BOX',     geo: geo.box,    mat: mat.gold,  weight: 0.30 },
-        { type: 'GOLD_SPHERE',  geo: geo.sphere, mat: mat.gold,  weight: 0.22 },
-        { type: 'RED',          geo: geo.sphere, mat: mat.red,   weight: 0.05 },
-        { type: 'CANE',         geo: geo.cane,   mat: mat.cane,  weight: 0.03 },
-    ];
-
-    // InstancedMesh 的容量必须提前确定，所以先掷骰子决定每种各有几个
-    if (CONFIG.colors.treeGradient) {
-        for (const material of [mat.gold, mat.green, mat.red]) material.color.setHex(0xffffff);
+    const { colors } = CONFIG;
+    const evergreen = new THREE.Color(colors.deepGreen).lerp(new THREE.Color(colors.skyGlow), 0.32);
+    const gradient = colors.treeGradient
+        ? colors.treeGradient.map((color) => new THREE.Color(color))
+        : [evergreen, evergreen.clone().lerp(new THREE.Color(colors.champagneGold), 0.19),
+            new THREE.Color(colors.champagneGold)];
+    const highlights = (colors.treeHighlights ?? [colors.accentRed, colors.champagneGold])
+        .map((color) => new THREE.Color(color));
+    const particles = [];
+    for (let i = 0; i < CONFIG.particles.count; i++) {
+        const holder = new THREE.Object3D();
+        const accent = Math.random();
+        holder.scale.setScalar(accent < 0.12 ? 0.82 + Math.random() * 0.4 : 0.31 + Math.random() * 0.47);
+        const particle = new Particle(holder, 'ORNAMENT');
+        const level = particle.posTree.y / CONFIG.particles.treeHeight + 0.5;
+        const color = new THREE.Color();
+        if (accent < 0.17) color.copy(highlights[0]);
+        else if (accent < (colors.treeGradient ? 0.37 : 0.48)) color.copy(highlights[1]);
+        else if (level < 0.5) color.copy(gradient[0]).lerp(gradient[1], level * 2);
+        else color.copy(gradient[1]).lerp(gradient[2], level * 2 - 1);
+        particle.color = color.lerp(white, accent < 0.48 ? 0.23 : 0.11);
+        particles.push(particle);
     }
-
-    const assignments = rollKinds(kinds, CONFIG.particles.count);
-
-    kinds.forEach((kind, k) => {
-        const total = assignments[k];
-        if (!total) return;
-
-        const instanced = makeInstancedMesh(kind.geo, kind.mat, total);
-
-        for (let i = 0; i < total; i++) {
-            const holder = new THREE.Object3D();
-            holder.scale.setScalar(0.4 + Math.random() * 0.5);
-            holder.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-            const particle = new Particle(holder, kind.type, false, { mesh: instanced, index: i });
-            particleSystem.push(particle);
-            if (CONFIG.colors.treeGradient && kind.type !== 'CANE') {
-                const height = particle.posTree.y / CONFIG.particles.treeHeight + 0.5;
-                const [base, middle, tip] = CONFIG.colors.treeGradient;
-                const [pink, white] = CONFIG.colors.treeHighlights;
-                if (kind.type === 'RED' || kind.type === 'GOLD_SPHERE') {
-                    tint.setHex(kind.type === 'RED' ? pink : white);
-                } else if (height < 0.5) {
-                    tint.setHex(base).lerp(tintTarget.setHex(middle), height * 2);
-                } else {
-                    tint.setHex(middle).lerp(tintTarget.setHex(tip), height * 2 - 1);
-                }
-                instanced.setColorAt(i, tint);
-            }
-        }
-    });
+    ornaments = makePoints(particles, 0.92);
+    mainGroup.add(ornaments);
+    particleSystem.push(...particles);
 
     star = createStar();
-    mainGroup.add(star);
+    scene.add(star);
     if (CONFIG.activeQuality !== 'low') {
-        const ornaments = particleSystem.filter((particle) => !particle.isDust && particle.type !== 'PHOTO');
-        treeGlows = [
-            makeTreeGlow(ornaments.filter((_, index) => index % 4 === 0), 0.54, 0.42),
-            makeTreeGlow(ornaments.filter((_, index) => index % 13 === 1), 1.18, 0.56),
-        ];
-        for (const { points } of treeGlows) mainGroup.add(points);
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-            color: 0xffc16a, map: glowTexture(), opacity: 0.36 * glowStrength(),
+            color: 0xffc16a, map: glowTexture(), opacity: 0.32 * glowStrength(),
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         }));
-        halo.scale.setScalar(5.6);
-        halo.position.z = 0.28;
+        halo.scale.setScalar(5.3);
+        halo.position.z = 0.22;
         star.add(halo);
     }
 }
 
-/** 按权重把 total 个名额分配给各种装饰物。 */
-function rollKinds(kinds, total) {
-    const counts = new Array(kinds.length).fill(0);
-
-    for (let i = 0; i < total; i++) {
-        let r = Math.random();
-        let k = 0;
-        while (k < kinds.length - 1 && (r -= kinds[k].weight) >= 0) k++;
-        counts[k]++;
+export function createDust() {
+    const particles = [];
+    const color = new THREE.Color(CONFIG.colors.champagneGold).lerp(white, 0.22);
+    const count = Math.round(CONFIG.particles.dustCount * 0.28);
+    for (let i = 0; i < count; i++) {
+        const holder = new THREE.Object3D();
+        holder.scale.setScalar(0.1 + Math.random() * 0.22);
+        const particle = new Particle(holder, 'DUST', true);
+        particle.color = color;
+        particles.push(particle);
     }
-
-    return counts;
+    dust = makePoints(particles, 0.51);
+    dust.material.opacity = 0;
+    dust.visible = false;
+    mainGroup.add(dust);
+    particleSystem.push(...particles);
 }
 
-function makeInstancedMesh(geometry, material, count) {
-    const mesh = new THREE.InstancedMesh(geometry, material, count);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // 粒子散开后会远超初始包围球，交给 GPU 画就好，不值得每帧重算
-    mesh.frustumCulled = false;
-    mainGroup.add(mesh);
-    return registerInstancedMesh(mesh);
+export function starScreenPosition() {
+    if (!star?.visible) return null;
+    return starPosition.copy(star.position).project(camera);
 }
 
-/**
- * 让星星始终正对镜头。
- *
- * 星星是一个沿 Z 轴挤出的扁平五角星，而整棵树是持续自转的 —— 每转过 90°
- * 就会看到它的侧面，变成一块没有形状的金片。做成 billboard 之后，
- * 无论树怎么转、用户怎么拖动视角，星星都保持完整的五角形。
- */
-export function updateStar() {
-    if (!star) return;
-
-    const { opening } = STATE;
-    const reveal = opening?.star ?? 1;
+export function updateStar(dt) {
+    const reveal = STATE.opening?.star ?? 1;
     star.visible = reveal > 0;
     star.scale.setScalar(reveal);
     star.lookAt(camera.position);
-    for (const { points, particles, opacity } of treeGlows) {
-        const positions = points.geometry.attributes.position;
-        particles.forEach(({ mesh }, index) => positions.setXYZ(index, mesh.position.x, mesh.position.y, mesh.position.z));
-        positions.needsUpdate = true;
-        points.material.opacity = opacity * glowStrength() * (opening?.reveal ?? 1);
-    }
+    star.material.emissiveIntensity = 0.9 + 0.25 * Math.sin(clock.elapsedTime * 1.6);
+    const halo = star.children[0];
+    if (halo) halo.material.opacity = (0.27 + 0.07 * Math.sin(clock.elapsedTime * 1.6)) * glowStrength();
 
-    // 轻微的明暗呼吸，让树顶不至于死板
-    star.material.emissiveIntensity = 1.0 + 0.35 * Math.sin(clock.elapsedTime * 1.6);
+    refreshPoints(ornaments);
+    const dustOpacity = STATE.mode === 'TREE' ? 0 : 0.51;
+    dust.material.opacity = THREE.MathUtils.damp(dust.material.opacity, dustOpacity, 3, dt);
+    dust.visible = dust.material.opacity > 0.01;
+    if (dust.visible) refreshPoints(dust);
 }
 
-function makeTreeGlow(particles, size, opacity, settled = false) {
-    const positions = new THREE.BufferAttribute(new Float32Array(particles.length * 3), 3);
-    particles.forEach((particle, index) => {
-        const { x, y, z } = settled ? particle.posTree : particle.mesh.position;
-        positions.setXYZ(index, x, y, z);
-    });
+function makePoints(particles, opacity, settled = false) {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', positions);
-    const points = new THREE.Points(geometry, new THREE.PointsMaterial({
-        map: glowTexture(), size, color: CONFIG.colors.champagneGold,
-        opacity: opacity * glowStrength(), transparent: true, depthWrite: false,
-        blending: THREE.AdditiveBlending,
-    }));
+    const positions = new THREE.Float32BufferAttribute(new Float32Array(particles.length * 3), 3);
+    const scales = new THREE.Float32BufferAttribute(new Float32Array(particles.length), 1);
+    const colors = new THREE.Float32BufferAttribute(new Float32Array(particles.length * 3), 3);
+    particles.forEach((particle, index) => {
+        const { r, g, b } = particle.color;
+        colors.setXYZ(index, r, g, b);
+        if (!settled) return;
+        const { x, y, z } = particle.posTree;
+        positions.setXYZ(index, x, y, z);
+        scales.setX(index, particle.baseScale);
+    });
+    geometry.setAttribute('position', settled ? positions : positions.setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('particleSize', settled ? scales : scales.setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('color', colors);
+    const material = new THREE.PointsMaterial({
+        size: 1.26, map: glowTexture(), opacity, vertexColors: true,
+        transparent: true, depthWrite: false, toneMapped: false,
+        // 正常混合让浅色背景上的同色辉光也保留细节。
+        blending: THREE.NormalBlending,
+    });
+    material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+            .replace('void main() {', 'attribute float particleSize; varying float vParticleSize; void main() {')
+            .replace('gl_PointSize = size;', 'vParticleSize = particleSize; gl_PointSize = size * particleSize;');
+        shader.fragmentShader = shader.fragmentShader
+            .replace('void main() {', 'varying float vParticleSize; void main() {')
+            .replace('#include <map_particle_fragment>', `#include <map_particle_fragment>
+                diffuseColor.a = sqrt(diffuseColor.a) * smoothstep(0.0, 0.09, vParticleSize);`);
+    };
+    const points = new THREE.Points(geometry, material);
     points.frustumCulled = false;
-    return { points, particles, opacity };
+    points.userData.particles = particles;
+    return points;
+}
+
+function refreshPoints(points) {
+    const { position, particleSize } = points.geometry.attributes;
+    const particles = points.userData.particles;
+    for (let i = 0; i < particles.length; i++) {
+        const { mesh } = particles[i];
+        position.setXYZ(i, mesh.position.x, mesh.position.y, mesh.position.z);
+        particleSize.setX(i, mesh.scale.x);
+    }
+    position.needsUpdate = true;
+    particleSize.needsUpdate = true;
 }
 
 function createStar() {
@@ -215,63 +176,30 @@ function createStar() {
     return star;
 }
 
-/** 悬浮的金色尘埃，只在「散开」状态下可见。 */
-export function createDust() {
-    const count = CONFIG.particles.dustCount;
-    if (!count) return;
-
-    const geometry = new THREE.TetrahedronGeometry(0.08, 0);
-    const material = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
-    const instanced = makeInstancedMesh(geometry, material, count);
-
-    for (let i = 0; i < count; i++) {
-        const holder = new THREE.Object3D();
-        holder.scale.setScalar(0.5 + Math.random());
-        particleSystem.push(new Particle(holder, 'DUST', true, { mesh: instanced, index: i }));
-    }
-}
-
 
 /** 为贺卡生成树形定格，借用实时场景的材质与环境贴图。 */
 export function createCardTree() {
     const cardScene = new THREE.Scene();
-    cardScene.background = scene.background;
+    cardScene.background = new THREE.Color(CONFIG.colors.bg);
     cardScene.environment = scene.environment;
+    cardScene.fog = scene.fog;
     for (const child of [...scene.children, ...mainGroup.children]) {
         if (child.isLight) cardScene.add(child.clone());
     }
-    cardScene.fog = scene.fog;
-    const cardStar = star.clone();
-    cardStar.rotation.set(0, 0, 0);
-    cardStar.visible = true;
-    cardStar.scale.setScalar(1);
-    for (const { points, particles, opacity } of treeGlows) {
-        cardScene.add(makeTreeGlow(particles, points.material.size, opacity, true).points);
-    }
+    const cardStar = new THREE.Mesh(star.geometry, star.material);
+    cardStar.position.copy(star.position);
     cardScene.add(cardStar);
-
-    const meshes = new Map();
-    const matrix = new THREE.Matrix4();
-    const scale = new THREE.Vector3();
+    // 正交相机的 PointsMaterial 默认使用像素大小，按输出比例放大圆点。
+    const cardPoints = makePoints(ornaments.userData.particles, 0.92, true);
+    cardScene.add(cardPoints);
     for (const particle of particleSystem) {
-        if (particle.type === 'PHOTO') {
-            const photo = particle.mesh.clone();
-            photo.position.copy(particle.posTree);
-            photo.scale.setScalar(particle.baseScale);
-            photo.lookAt(0, photo.position.y, 0);
-            photo.rotateY(Math.PI);
-            cardScene.add(photo);
-        }
-        if (particle.isDust || !particle.instanced) continue;
-        const { mesh, index } = particle.instanced;
-        if (!meshes.has(mesh)) {
-            const copy = mesh.clone();
-            meshes.set(mesh, copy);
-            cardScene.add(copy);
-        }
-        matrix.compose(particle.posTree, particle.mesh.quaternion, scale.setScalar(particle.baseScale));
-        meshes.get(mesh).setMatrixAt(index, matrix);
+        if (particle.type !== 'PHOTO') continue;
+        const photo = particle.mesh.clone();
+        photo.position.copy(particle.posTree);
+        photo.scale.setScalar(particle.baseScale);
+        photo.lookAt(0, photo.position.y, 0);
+        photo.rotateY(Math.PI);
+        cardScene.add(photo);
     }
-
-    return cardScene;
+    return { cardScene, cardPoints };
 }

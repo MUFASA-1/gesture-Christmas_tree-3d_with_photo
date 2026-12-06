@@ -1,87 +1,60 @@
-/**
- * 飘雪。挂在 scene 而非 mainGroup 上，所以树旋转时雪不会跟着转。
- */
+/** 远雪与近雪共享软边贴图，各自在不同深度和速度上漂移。 */
 import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
 import { scene, clock } from './scene.js';
-import { createSnowflakeTexture, glowTexture, glowStrength } from './utils.js';
+import { glowTexture, glowStrength } from './utils.js';
 
-const AREA = { x: 100, y: 60, z: 60 };
-const RESET_BELOW = -30;
-const RESET_TO = 30;
-
-let snowSystem = null;
-let halo = null;
-/**
- * 每片雪花的下落速度与摆动幅度。
- * 原来这些值被塞进了名为 `userData` 的 BufferAttribute —— 着色器根本用不到，
- * 却每帧都占着显存。放在普通数组里就好。
- */
-let fallSpeeds = null;
-let swayAmounts = null;
+const layers = [];
 
 export function createSnow() {
     const count = CONFIG.particles.snowCount;
-    const positions = new Float32Array(count * 3);
-    fallSpeeds = new Float32Array(count);
-    swayAmounts = new Float32Array(count);
-
-    for (let i = 0; i < count; i++) {
-        positions[i * 3] = THREE.MathUtils.randFloatSpread(AREA.x);
-        positions[i * 3 + 1] = THREE.MathUtils.randFloatSpread(AREA.y);
-        positions[i * 3 + 2] = THREE.MathUtils.randFloatSpread(AREA.z);
-
-        fallSpeeds[i] = 6 + Math.random() * 12;   // 单位/秒
-        swayAmounts[i] = 0.1 + Math.random() * 0.5;
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-
-    const material = new THREE.PointsMaterial({
-        color: 0xffffff,
-        size: 0.4,
-        map: createSnowflakeTexture(),
-        transparent: true,
-        opacity: 0.8,
-        blending: CONFIG.activeQuality === 'low' ? THREE.NormalBlending : THREE.AdditiveBlending,
-        depthWrite: false,
-    });
-
-    snowSystem = new THREE.Points(geometry, material);
-    snowSystem.frustumCulled = false;
-    scene.add(snowSystem);
+    const tint = new THREE.Color(CONFIG.colors.snowTint);
+    const far = tint.clone().lerp(new THREE.Color(0xffffff), 0.55);
+    layers.push(createLayer(Math.round(count * 0.62), far, 0.23, 0.63, -31, 12, 1.5, 3.4));
     if (CONFIG.activeQuality !== 'low') {
-        halo = new THREE.Points(geometry, new THREE.PointsMaterial({
-            color: 0xc5ddff, size: 1.05, map: glowTexture(), transparent: true,
-            opacity: 0.2 * glowStrength(), blending: THREE.AdditiveBlending, depthWrite: false,
-        }));
-        halo.frustumCulled = false;
-        scene.add(halo);
+        layers.push(createLayer(Math.round(count * 0.13), tint, 0.43, 0.63 * glowStrength(), 7, 20, 3.7, 6));
     }
 }
 
-export function updateSnow(dt) {
-    if (!snowSystem) return;
-
-    const visibility = STATE.opening?.snow ?? 1;
-    snowSystem.material.opacity = 0.8 * visibility;
-    if (halo) halo.material.opacity = 0.2 * glowStrength() * visibility;
-
-    const positions = snowSystem.geometry.attributes.position.array;
-    const t = clock.elapsedTime;
-
-    for (let i = 0; i < CONFIG.particles.snowCount; i++) {
-        // 乘 dt：原实现每帧固定位移，144Hz 屏幕上雪会下得比 60Hz 快一倍多
-        positions[i * 3 + 1] -= fallSpeeds[i] * dt;
-        positions[i * 3] += Math.sin(t * 2 + i) * swayAmounts[i] * dt;
-
-        if (positions[i * 3 + 1] < RESET_BELOW) {
-            positions[i * 3] = THREE.MathUtils.randFloatSpread(AREA.x);
-            positions[i * 3 + 1] = RESET_TO;
-            positions[i * 3 + 2] = THREE.MathUtils.randFloatSpread(AREA.z);
-        }
+function createLayer(count, color, size, opacity, depth, spread, fall, variation) {
+    const data = new Float32Array(count * 3);
+    const speed = new Float32Array(count);
+    const sway = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+        data[i * 3] = THREE.MathUtils.randFloatSpread(104);
+        data[i * 3 + 1] = THREE.MathUtils.randFloatSpread(66);
+        data[i * 3 + 2] = depth + Math.random() * spread;
+        speed[i] = fall + Math.random() * variation;
+        sway[i] = 0.45 + Math.random() * 1.5;
     }
+    const geometry = new THREE.BufferGeometry();
+    const position = new THREE.BufferAttribute(data, 3).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('position', position);
+    const points = new THREE.Points(geometry, new THREE.PointsMaterial({
+        color, size, map: glowTexture(), transparent: true, opacity,
+        depthWrite: false, toneMapped: false,
+    }));
+    points.frustumCulled = false;
+    scene.add(points);
+    return { points, position, speed, sway, opacity };
+}
 
-    snowSystem.geometry.attributes.position.needsUpdate = true;
+export function updateSnow(dt) {
+    const visibility = STATE.opening?.snow ?? 1;
+    const t = clock.elapsedTime;
+    for (const { points, position, speed, sway, opacity } of layers) {
+        points.material.opacity = opacity * visibility;
+        const data = position.array;
+        for (let i = 0; i < speed.length; i++) {
+            const offset = i * 3;
+            data[offset] += (0.52 + Math.sin(t * 0.95 + i) * sway[i]) * dt;
+            data[offset + 1] -= speed[i] * dt;
+            if (data[offset] > 52) data[offset] = -52;
+            if (data[offset + 1] < -33) {
+                data[offset] = THREE.MathUtils.randFloatSpread(104);
+                data[offset + 1] = 33;
+            }
+        }
+        position.needsUpdate = true;
+    }
 }

@@ -89,6 +89,7 @@ export function updateOpening(now) {
     opening.ornaments = THREE.MathUtils.smoothstep(time, card, card + 1);
     if (time >= gathered && !opening.nameStarted) {
         opening.nameStarted = true;
+        document.dispatchEvent(new Event('tree-formed'));
         prepareNameIntro();
     }
     updateNameIntro();

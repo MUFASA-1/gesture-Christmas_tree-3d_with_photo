@@ -580,3 +580,44 @@ body.ui-hidden-all.opening .controls-wrapper { visibility: hidden; }
         margin-inline: auto;
     }
 }
+
+body {
+    background:
+        radial-gradient(ellipse 78% 31% at 50% 109%, color-mix(in srgb, var(--sky-glow) 28%, transparent), transparent 75%),
+        radial-gradient(ellipse at 28% 21%, color-mix(in srgb, var(--sky-glow) 13%, transparent), transparent 53%),
+        radial-gradient(ellipse at 83% 47%, color-mix(in srgb, var(--sky-snow) 7%, transparent), transparent 48%),
+        var(--sky-base, #050d1a);
+}
+
+#night-stars,
+#fireworks {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+#night-stars { z-index: 0; }
+#fireworks { z-index: 2; }
+
+#night-stars span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    color: var(--sky-snow);
+    border-radius: 50%;
+    animation: night-twinkle 5.8s ease-in-out infinite alternate;
+}
+
+#night-stars span:nth-child(2) { animation-delay: -2.2s; }
+#night-stars span:nth-child(3) { animation-delay: -4.4s; width: 2px; height: 2px; }
+
+@keyframes night-twinkle {
+    from { opacity: .15; }
+    to { opacity: .65; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #night-stars span { animation: none; opacity: .38; }
+}

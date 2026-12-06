@@ -12,6 +12,7 @@ import { initPhotoClicks, updatePhotoInteraction } from './photo-interaction.js'
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { initOpening, updateOpening, showCard } from './opening.js';
+import { initAtmosphere, updateAtmosphere } from './atmosphere.js';
 import { particleSystem } from './particle.js';
 
 function boot() {
@@ -28,6 +29,7 @@ function boot() {
     createTree();
     createDust();
     createSnow();
+    initAtmosphere();
     initPhotos();
     initUI();
     initOpening(loadInitialPhotos());
@@ -69,27 +71,28 @@ function animate() {
 
     updateParticles(dt, STATE.mode, STATE.focusTarget);
     updateSnow(dt);
-    updateStar();
+    updateStar(dt);
 
     controls.update();
     updatePhotoInteraction(performance.now());
     renderer.render(scene, camera);
+    updateAtmosphere(performance.now());
 }
 
 /** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */
 function updateRotation(dt) {
     if (STATE.photoHover) return;
     if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
-        const targetY = STATE.hand.x * Math.PI * 0.9;
-        const targetX = STATE.hand.y * Math.PI * 0.25;
-        STATE.rotation.y += (targetY - STATE.rotation.y) * 3.0 * dt;
-        STATE.rotation.x += (targetX - STATE.rotation.x) * 3.0 * dt;
+        const targetY = STATE.hand.x * 0.38;
+        const targetX = STATE.hand.y * 0.12;
+        const turn = Math.atan2(Math.sin(targetY - STATE.rotation.y), Math.cos(targetY - STATE.rotation.y));
+        STATE.rotation.y += turn * Math.min(1, dt * 0.85);
+        STATE.rotation.x += (targetX - STATE.rotation.x) * dt;
     } else if (!STATE.userControllingCamera) {
-        const spin = STATE.mode === 'TREE' ? 0.3 : 0.1;
+        const spin = STATE.mode === 'TREE' ? 0.3 : 0.09;
         STATE.rotation.y += spin * dt;
-        if (STATE.mode === 'TREE') {
-            STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;
-        }
+        const tilt = STATE.mode === 'TREE' ? 0 : 0.11;
+        STATE.rotation.x += (tilt - STATE.rotation.x) * 1.4 * dt;
     }
 
     mainGroup.rotation.y = STATE.rotation.y;

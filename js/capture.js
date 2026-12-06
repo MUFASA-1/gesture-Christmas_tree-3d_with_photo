@@ -66,8 +66,9 @@ function drawCard(ctx, gl, photo) {
 }
 
 function renderTree(ctx, gl, layout, scaleX, scaleY) {
-    const cardScene = createCardTree();
+    const { cardScene, cardPoints } = createCardTree();
     const density = Math.min(layout.treeWidth * scaleX / 27, layout.areaHeight * scaleY / 34);
+    cardPoints.material.size *= density / renderer.getPixelRatio();
     const left = -layout.treeCenterX * scaleX / density;
     const top = layout.centerY * scaleY / density + 1.8;
     const camera = new THREE.OrthographicCamera(
@@ -79,7 +80,6 @@ function renderTree(ctx, gl, layout, scaleX, scaleY) {
         ctx.drawImage(gl, 0, 0);
     } finally {
         for (const child of cardScene.children) {
-            if (child.isInstancedMesh) child.dispose();
             if (child.isPoints) {
                 child.geometry.dispose();
                 child.material.dispose();
