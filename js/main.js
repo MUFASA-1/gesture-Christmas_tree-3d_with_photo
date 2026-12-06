@@ -17,6 +17,8 @@ import { initCountdown } from './countdown.js';
 import { updateFloatingPhotos } from './floating-photos.js';
 import { particleSystem } from './particle.js';
 
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
 function boot() {
     const tier = applyQuality();
     console.info(
@@ -94,8 +96,8 @@ function updateRotation(dt) {
         const turn = Math.atan2(Math.sin(targetY - STATE.rotation.y), Math.cos(targetY - STATE.rotation.y));
         STATE.rotation.y += turn * Math.min(1, dt * 0.85);
         STATE.rotation.x += (targetX - STATE.rotation.x) * dt;
-    } else if (!STATE.userControllingCamera) {
-        const spin = STATE.mode === 'TREE' ? 0.3 : 0.09;
+    } else if (!STATE.userControllingCamera && !(CONFIG.colors.crown && reduceMotion.matches)) {
+        const spin = STATE.mode === 'TREE' ? (CONFIG.colors.crown ? 0.11 : 0.3) : 0.09;
         STATE.rotation.y += spin * dt;
         const tilt = STATE.mode === 'TREE' ? 0 : 0.11;
         STATE.rotation.x += (tilt - STATE.rotation.x) * 1.4 * dt;

@@ -9,6 +9,9 @@ const worldPhoto = new THREE.Vector3();
 const inverseTreeRotation = new THREE.Quaternion();
 const worldFacing = new THREE.Euler(0, 0, 0, 'YXZ');
 const FOCUS_WORLD_POS = new THREE.Vector3(0, 2, 35);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let previousMode = 'TREE';
+let transitionAge = 0;
 export const particleSystem = [];
 
 export class Particle {
@@ -23,8 +26,9 @@ export class Particle {
         this.phase = random() * Math.PI * 2;
         this.calculatePositions(random, placement?.position);
         if (type !== 'PHOTO') {
-            this.mesh.position.copy(this.posScatter);
-            this.mesh.scale.setScalar(0);
+            const settled = CONFIG.colors.crown && !isDust;
+            this.mesh.position.copy(settled ? this.posTree : this.posScatter);
+            this.mesh.scale.setScalar(settled ? this.baseScale : 0);
         }
     }
 
@@ -35,7 +39,12 @@ export class Particle {
         const angle = arm + radius * 0.28 + (random() - 0.5) * 1.4;
         const x = Math.cos(angle) * radius;
         const y = Math.sin(angle) * radius;
-        this.posScatter.set(x, y * 0.53 + 2, y * 0.3 + (random() - 0.5) * 4);
+        if (CONFIG.colors.crown) {
+            const lift = (random() - 0.5) * (2.1 + radius * 0.23);
+            this.posScatter.set(x * 0.83, y * 0.54 + lift + 0.9, y * 0.48 + (random() - 0.5) * 6);
+        } else {
+            this.posScatter.set(x, y * 0.53 + 2, y * 0.3 + (random() - 0.5) * 4);
+        }
         if (this.type === 'PHOTO') return;
         if (position) {
             this.posTree.copy(position);
@@ -67,11 +76,18 @@ export class Particle {
             destination = target.copy(FOCUS_WORLD_POS).applyMatrix4(inverse);
         } else if (mode !== 'TREE') {
             destination = target.copy(this.posScatter);
-            const breath = Math.sin(time * 0.66 + this.phase);
+            const breath = reduceMotion.matches ? 0 : Math.sin(time * 0.66 + this.phase);
             destination.y += breath * 0.75;
             destination.x += breath * 0.45;
         }
-        this.mesh.position.lerp(destination, isFocused ? focusMove : move);
+        let motion = isFocused ? focusMove : move;
+        if (CONFIG.colors.crown && !opening && !isFocused && !reduceMotion.matches) {
+            const delay = mode === 'TREE'
+                ? this.crownRole === 'tip' ? 0.22 : (isPhoto ? 0.32 : 0)
+                : this.crownRole === 'core' ? 0.34 : (isPhoto ? 0.39 : this.crownRole === 'tip' ? 0 : 0.12);
+            motion *= THREE.MathUtils.smoothstep(transitionAge, delay, delay + 0.18) * (isPhoto ? 0.86 : 1);
+        }
+        this.mesh.position.lerp(destination, motion);
 
         let size = this.baseScale;
         if (opening && isPhoto && !this.featureAnchor) size *= opening.ornaments;
@@ -80,6 +96,11 @@ export class Particle {
         else if (isFocused) size = 4.5;
         else if (isPhoto && mode === 'SCATTER') size *= this.featureAnchor ? 0.88 : 1.75;
         else if (!isPhoto && mode !== 'TREE') size *= 0.69;
+        if (isPhoto && CONFIG.colors.crown && !this.featureAnchor) {
+            const stowed = mode === 'TREE';
+            if (stowed) size = 0;
+            this.mesh.userData.photo.interactive = !stowed;
+        }
         if (isPhoto && STATE.photoHover === this.mesh) size *= 1.3;
 
         this.mesh.scale.setScalar(THREE.MathUtils.lerp(this.mesh.scale.x, size, resize));
@@ -93,6 +114,12 @@ export class Particle {
 }
 
 export function updateParticles(dt, mode, focusTarget) {
+    if (mode !== previousMode) {
+        previousMode = mode;
+        transitionAge = 0;
+    } else {
+        transitionAge += dt;
+    }
     const focused = mode === 'FOCUS' ? focusTarget : null;
     inverse.copy(mainGroup.matrixWorld).invert();
     mainGroup.getWorldQuaternion(inverseTreeRotation).invert();

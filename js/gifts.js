@@ -138,7 +138,8 @@ export function createGifts() {
     });
     if (crown) {
         shadows.renderOrder = -1;
-        group.add(makeFloorGlow());
+        group.userData.floorGlow = makeFloorGlow();
+        group.add(group.userData.floorGlow);
     }
     group.add(shadows, boxes, ribbons, bows);
     return group;

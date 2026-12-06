@@ -9,6 +9,7 @@ import { prepareNameIntro, finishNameIntro, updateNameIntro } from './name-intro
 import { presentPhoto, dismissPhoto } from './photo-presentation.js';
 
 const frame = document.getElementById('card-photo');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let startTime;
 let photoTimer;
 let photosReady = false;
@@ -39,6 +40,7 @@ export function initOpening(loadingPhotos) {
     document.body.classList.add('opening', 'opening-wait');
     controls.enabled = false;
     window.addEventListener('click', skipOpening, true);
+    if (CONFIG.colors.crown && reduceMotion.matches) finishOpening();
 }
 
 function skipOpening(event) {
@@ -68,6 +70,23 @@ export function updateOpening(now) {
     const opening = STATE.opening;
     if (!opening) return;
     const time = startTime === undefined ? 0 : (now - startTime) / 1000;
+    if (CONFIG.colors.crown) {
+        if (reduceMotion.matches || time >= 4.2) {
+            finishOpening();
+            return;
+        }
+        const ramp = (start, end) => THREE.MathUtils.smoothstep(time, start, end);
+        opening.gather = 1;
+        opening.reveal = 1;
+        opening.snow = 0.35 + 0.65 * ramp(0.3, 2.8);
+        opening.light = THREE.MathUtils.clamp((time - 0.6) / 1.9, 0, 1);
+        opening.foliage = 0.32 + 0.68 * ramp(0, 1.8);
+        opening.star = ramp(2.48, 3.08);
+        opening.rootLight = 0.37 + 0.63 * ramp(0, 0.6) + 0.50 * (ramp(2.46, 2.8) - ramp(2.8, 3.48));
+        opening.ornaments = ramp(3.2, 4.2);
+        if (time >= 3.2) revealCard();
+        return;
+    }
     const full = Boolean(greeting.name);
     if (time >= (full ? 9.7 : 4.6)) {
         finishOpening();

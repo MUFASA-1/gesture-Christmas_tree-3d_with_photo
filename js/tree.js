@@ -1,7 +1,7 @@
 /** 批量绘制亮芯星粒，顶星保留立体轮廓。 */
 import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
-import { scene, mainGroup, camera, clock } from './scene.js';
+import { scene, mainGroup, camera, clock, renderer } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { glowTexture, seededRandom } from './utils.js';
 
@@ -12,9 +12,11 @@ let gifts;
 let ornaments;
 let lightRoute;
 let foliage;
+let groundLights;
 let dust;
 const white = new THREE.Color(0xffffff);
 const twinkleTime = { value: 0 };
+const openingLight = { value: 1 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let starTexture;
 
@@ -75,6 +77,8 @@ export function createTree() {
         mainGroup.add(foliage);
         lightRoute = createLightRoute(colors.crown.route);
         mainGroup.add(lightRoute);
+        groundLights = createGroundLights();
+        mainGroup.add(groundLights);
     }
 
     star = createStar();
@@ -82,7 +86,7 @@ export function createTree() {
     gifts = createGifts();
     mainGroup.add(gifts);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-        color: 0xffc978, map: glowTexture(), opacity: 0.3,
+        color: colors.crown ? 0xffaecf : 0xffc978, map: glowTexture(), opacity: 0.3,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     }));
     halo.scale.setScalar(colors.crown ? 7.4 : 4.8);
@@ -231,52 +235,93 @@ function makeCrownParticles(palette, gradient, pink, cream) {
 }
 
 function createLightRoute(color) {
-    const { treeHeight, treeRadius } = CONFIG.particles;
-    const positions = Array.from({ length: 76 }, (_, index) => {
-        const t = index / 75;
-        const angle = 0.38 + t * turn * 2.72;
-        const radius = treeRadius * 1.30 * (1 - t * 0.92) + 0.26 * Math.sin(t * 5 * Math.PI);
-        return new THREE.Vector3(Math.cos(angle) * radius, (t - 0.48) * treeHeight * 0.94, Math.sin(angle) * radius);
-    });
-    const curve = new THREE.CatmullRomCurve3(positions);
-    const geometry = new THREE.TubeGeometry(curve, 128, 0.071, 5, false);
+    const { treeHeight } = CONFIG.particles;
+    const count = { low: 220, medium: 410, high: 550 }[CONFIG.activeQuality];
+    const random = seededRandom(CONFIG.colors.crown.seed + 17);
+    const positions = [];
+    const pathData = [];
+    for (let i = 0; i < count; i++) {
+        const t = (i + random() * 0.75) / count;
+        const angle = 0.42 + t * turn * 4.15 + (random() - 0.5) * 0.14;
+        const radius = 10.3 * (1 - t) ** 1.03 + (random() - 0.5) * 0.65;
+        positions.push(Math.cos(angle) * radius, (t - 0.49) * treeHeight * 0.985 + (random() - 0.5) * 0.54,
+            Math.sin(angle) * radius);
+        pathData.push(t, random());
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('pathData', new THREE.Float32BufferAttribute(pathData, 2));
     const material = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         uniforms: {
             tint: { value: new THREE.Color(color) },
             observer: { value: new THREE.Vector3() },
             strength: { value: 0 },
+            pathReveal: { value: 1 },
+            pixelRatio: { value: 1 },
         },
         vertexShader: `
+            uniform float pixelRatio;
+            attribute vec2 pathData;
+            varying vec2 path;
             varying vec3 localPoint;
-            varying float path;
             void main() {
+                path = pathData;
                 localPoint = position;
-                path = uv.x;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                vec4 view = modelViewMatrix * vec4(position, 1.0);
+                gl_PointSize = (3.8 + 13.0 * pow(path.y, 5.0)) * pixelRatio * projectionMatrix[1][1] * 27.0 / -view.z;
+                gl_Position = projectionMatrix * view;
             }
         `,
         fragmentShader: `
             uniform vec3 tint;
             uniform vec3 observer;
             uniform float strength;
+            uniform float pathReveal;
+            varying vec2 path;
             varying vec3 localPoint;
-            varying float path;
             void main() {
-                vec2 radial = normalize(localPoint.xz);
-                vec2 view = normalize(observer.xz - localPoint.xz);
-                float facing = dot(radial, view);
-                float exposed = smoothstep(0.12, 0.82, facing);
-                float sections = smoothstep(0.15, 0.86, sin(path * 26.0 + 0.38));
-                float lights = 1.0 - smoothstep(0.13, 0.39, abs(fract(path * 93.0) - 0.5));
-                float ends = smoothstep(0.14, 0.21, path) * (1.0 - smoothstep(0.84, 0.97, path));
-                gl_FragColor = vec4(tint, exposed * sections * lights * ends * strength * 0.76);
+                float facing = dot(normalize(localPoint.xz), normalize(observer.xz - localPoint.xz));
+                float exposed = mix(0.04, 1.0, smoothstep(-0.32, 0.57, facing));
+                float sections = mix(0.22, 1.0, smoothstep(-0.55, 0.48, sin(path.x * 48.0) + 0.32 * sin(path.x * 130.0)));
+                float onset = smoothstep(path.x - 0.035, path.x + 0.012, pathReveal);
+                float head = exp(-abs(pathReveal - path.x) * 40.0) * (1.0 - smoothstep(0.95, 1.0, pathReveal));
+                float r = length(gl_PointCoord - 0.5) * 2.0;
+                float core = 1.0 - smoothstep(0.10, 0.35, r);
+                float halo = pow(max(0.0, 1.0 - r), 2.4) * 0.62;
+                gl_FragColor = vec4(mix(tint, vec3(1.0, 0.78, 0.86), path.y),
+                    (core + halo) * exposed * onset * sections * strength * (0.87 + head));
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
             }
         `,
     });
-    return new THREE.Mesh(geometry, material);
+    return new THREE.Points(geometry, material);
+}
+
+function createGroundLights() {
+    const random = seededRandom(CONFIG.colors.crown.seed + 166);
+    const count = { low: 290, medium: 620, high: 830 }[CONFIG.activeQuality];
+    const positions = [];
+    const colors = [];
+    const tint = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+        const ring = Math.floor(random() * 6);
+        const a = random() * turn;
+        const radius = 4.4 + ring * 1.9 + (random() - 0.5) * (0.64 + ring * 0.14);
+        positions.push(Math.cos(a) * radius, -CONFIG.particles.treeHeight / 2 - 0.96 + random() * 0.095,
+            Math.sin(a) * radius);
+        tint.set(i % 6 === 0 ? 0xe3add1 : 0x9b69d2).multiplyScalar(0.26 + random() * 0.72);
+        colors.push(tint.r, tint.g, tint.b);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    const points = new THREE.Points(geometry, new THREE.PointsMaterial({
+        size: 0.27, map: starlightTexture(), vertexColors: true, opacity: 0.60,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    return points;
 }
 
 export function createDust() {
@@ -313,7 +358,12 @@ export function updateStar(dt) {
     star.visible = reveal > 0;
     star.scale.setScalar(reveal);
     star.lookAt(camera.position);
-    gifts.scale.setScalar(STATE.opening ? THREE.MathUtils.smoothstep(STATE.opening.gather, 0.6, 1) : 1);
+    gifts.scale.setScalar(STATE.opening && !CONFIG.colors.crown ? THREE.MathUtils.smoothstep(STATE.opening.gather, 0.6, 1) : 1);
+    if (groundLights) {
+        const glow = gifts.userData.floorGlow;
+        glow.material.opacity = 0.47 * (STATE.opening?.rootLight ?? 1);
+        groundLights.material.opacity = 0.68 * (STATE.opening?.rootLight ?? 1);
+    }
     star.material.emissiveIntensity = CONFIG.colors.crown ? 0.25 : 0.6;
     const halo = star.children[0];
     const haloOpacity = CONFIG.colors.crown ? 0.59 : 0.30;
@@ -328,9 +378,12 @@ export function updateStar(dt) {
         const opacity = STATE.mode === 'TREE' ? (STATE.opening?.reveal ?? 1) : 0;
         uniforms.strength.value = THREE.MathUtils.damp(uniforms.strength.value, opacity, 5, dt);
         lightRoute.visible = uniforms.strength.value > 0.003;
+        uniforms.pathReveal.value = STATE.opening?.light ?? 1;
+        openingLight.value = uniforms.pathReveal.value;
+        uniforms.pixelRatio.value = renderer.getPixelRatio();
         const coverage = foliage.material.uniforms.coverage;
         const target = STATE.mode === 'TREE'
-            ? THREE.MathUtils.smoothstep(STATE.opening?.gather ?? 1, 0.45, 1) * 0.96 : 0;
+            ? THREE.MathUtils.smoothstep(STATE.opening?.gather ?? 1, 0.45, 1) * 0.68 * (STATE.opening?.foliage ?? 1) : 0;
         coverage.value = reduceMotion.matches ? target : THREE.MathUtils.damp(coverage.value, target, 4.5, dt);
         foliage.visible = coverage.value > 0.003;
     }
@@ -363,10 +416,12 @@ function makePoints(particles, opacity) {
     });
     material.onBeforeCompile = (shader) => {
         shader.uniforms.twinkleTime = twinkleTime;
+        shader.uniforms.openingLight = openingLight;
         const varyings = 'varying float vFlare; varying float vSparkle; varying float vParticleSize;';
         shader.vertexShader = shader.vertexShader
             .replace('void main() {', `${varyings}
-                attribute float particleSize; attribute vec2 particleVariation; uniform float twinkleTime;
+                attribute float particleSize; attribute vec2 particleVariation;
+                uniform float twinkleTime; uniform float openingLight;
                 void main() {`)
             .replace('gl_PointSize = size;', `
                 vParticleSize = particleSize;
@@ -374,6 +429,9 @@ function makePoints(particles, opacity) {
                 float phase = particleVariation.x;
                 float pulse = 0.5 + 0.5 * sin(twinkleTime * (1.55 + 0.16 * phase) + phase);
                 vSparkle = mix(0.80 + 0.20 * pulse, 0.38 + 0.62 * pow(pulse, 3.0), vFlare);
+                float height = position.y / 24.0 + 0.5;
+                float revealed = smoothstep(height - 0.12, height + 0.018, openingLight);
+                vSparkle *= mix(0.18, 1.0, max(revealed, step(1.0, openingLight)));
                 gl_PointSize = size * particleSize;`);
         shader.fragmentShader = shader.fragmentShader
             .replace('void main() {', varyings + 'void main() {')
@@ -448,8 +506,8 @@ function createFacetedStar() {
         const radius = i % 2 ? 0.73 : 1.54;
         return new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
     });
-    const colors = [0xffbf63, 0xa65823, 0xffde9d, 0xbc7132, 0xffc984,
-        0x9a4f28, 0xf4ab54, 0xffe2a2, 0xb46125, 0xffcc7a];
+    const colors = [0xffe6ba, 0xce8061, 0xfff2d2, 0xdc9a7e, 0xffd9bc,
+        0xc88273, 0xfcc4a6, 0xfff1d9, 0xd18b70, 0xffdbb4];
     const positions = [];
     const tints = [];
     for (const depth of [0.68, -0.55]) {

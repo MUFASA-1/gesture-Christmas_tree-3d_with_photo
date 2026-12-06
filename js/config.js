@@ -78,13 +78,13 @@ const STYLE_PRESETS = {
         treeGradient: [0x258b75, 0x43ab84, 0xf4db82],
     },
     purple: {
-        bg: 0x150a2b, fog: 0x150a2b, champagneGold: 0xc593ff, deepGreen: 0xa878ff, accentRed: 0xff68c7, snowTint: 0xc8b9ff, skyGlow: 0x9461d3,
+        bg: 0x10081f, fog: 0x10081f, champagneGold: 0xc593ff, deepGreen: 0xa878ff, accentRed: 0xff68c7, snowTint: 0xc8b9ff, skyGlow: 0x9461d3,
         aurora: [0xad84e3, 0x7756c6, 0xc1a5df],
         treeGradient: [0x7042a8, 0x9161c8, 0xc393e3], treeHighlights: [0xf3aacb, 0xf6f0e4],
         crown: {
             seed: 71293,
             core: 0x532773,
-            route: 0xffc88b,
+            route: 0xffd5ad,
             photoAnchors: [[-4.4, 1.25, 5.9], [3.0, 4.2, 5.6], [5.2, -6.05, 7.6]],
         },
     },

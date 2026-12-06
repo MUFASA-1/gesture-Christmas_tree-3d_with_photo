@@ -33,17 +33,17 @@ export function contentLayout(withPhoto) {
     const top = panel.getBoundingClientRect().bottom + Math.max(10, height * 0.016);
     // 自动隐藏的工具栏不占取景空间，树根保留一小段地平线留白。
     const portrait = width < height;
-    const bottom = height * (CONFIG.colors.crown ? (withPhoto ? 0.93 : 0.955) : (withPhoto ? 0.90 : 0.92));
+    const bottom = height * (CONFIG.colors.crown ? (portrait ? 0.91 : 0.94) : (withPhoto ? 0.90 : 0.92));
     const areaHeight = Math.max(20, bottom - top);
     const centerY = top + areaHeight / 2;
     if (CONFIG.colors.crown) {
         const treeCenterX = width * (withPhoto && !portrait ? 0.385 : 0.5);
         const treeWidth = width * (withPhoto && !portrait ? 0.58 : 0.98);
-        const photoCenterX = width * (portrait ? 0.73 : 0.715);
-        const photoCenterY = portrait ? top + areaHeight * 0.69 : centerY;
-        const photoWidth = Math.min(width * (portrait ? 0.43 : 0.26), height * 0.38);
-        const photoHeight = areaHeight * (portrait ? 0.46 : 0.72);
-        return { centerY: centerY - height * (portrait ? 0.026 : 0.053),
+        const photoCenterX = width * (portrait ? 0.789 : 0.755);
+        const photoCenterY = portrait ? height * 0.892 : centerY;
+        const photoWidth = Math.min(width * (portrait ? 0.33 : 0.23), height * 0.38);
+        const photoHeight = portrait ? height * 0.18 : areaHeight * 0.70;
+        return { centerY: centerY - height * (portrait ? 0.06 : 0.068),
             treeCenterX, areaHeight, treeWidth, photoWidth, photoHeight, photoCenterX, photoCenterY };
     }
 
