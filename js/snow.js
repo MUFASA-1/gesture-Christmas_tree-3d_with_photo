@@ -32,7 +32,7 @@ function createLayer(count, color, size, opacity, depth, spread, fall, variation
     geometry.setAttribute('position', position);
     const points = new THREE.Points(geometry, new THREE.PointsMaterial({
         color, size, map: glowTexture(), transparent: true, opacity,
-        depthWrite: false, toneMapped: false,
+        depthWrite: false,
     }));
     points.frustumCulled = false;
     scene.add(points);

@@ -1,10 +1,11 @@
 /**
- * 照片：加载、做成金框拍立得、沿树身螺旋排布。
+ * 照片：加载、做成奶白拍立得、沿树身螺旋排布。
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { mainGroup } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
+import { CARD_SIZE, createPhotoCard } from './photo-frame.js';
 import { arrangeFloatingPhotos } from './floating-photos.js';
 import { createPlaceholderTexture } from './utils.js';
 
@@ -17,14 +18,6 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 const photoMeshGroup = new THREE.Group();
 const textureLoader = new THREE.TextureLoader();
-
-// 框体几何/材质共享，每张照片只新建一个平面
-const FRAME_GEO = new THREE.BoxGeometry(1.4, 1.4, 0.05);
-const FRAME_MAT = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.champagneGold,
-    metalness: 1.0,
-    roughness: 0.1,
-});
 
 let layoutQueued = false;
 let initialPhotosReady = false;
@@ -117,28 +110,12 @@ function addPhotoToScene(texture, index = Infinity) {
         return false;
     }
 
-    // 按原图比例缩放，长边固定 1.2，避免照片被拉变形
-    let width = 1.2;
-    let height = 1.2;
-    if (texture.image) {
-        const aspect = texture.image.width / texture.image.height;
-        if (aspect > 1) height = width / aspect;
-        else width = height * aspect;
-    }
-
-    const frame = new THREE.Mesh(FRAME_GEO, FRAME_MAT);
-    frame.scale.set(width / 1.2, height / 1.2, 1);
-
-    const photo = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, height),
-        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
-    );
-    photo.position.z = 0.04;
-
+    const image = texture.image;
+    const aspect = image.width / image.height;
     const group = new THREE.Group();
-    group.add(frame, photo);
+    group.add(createPhotoCard(texture, aspect));
     group.userData.photo = {
-        image: texture.image, width: frame.scale.x * 1.4, height: frame.scale.y * 1.4,
+        image, texture, aspect, width: CARD_SIZE, height: CARD_SIZE,
         index: Number.isFinite(index) ? index : nextPhotoIndex++,
     };
     group.scale.setScalar(1.05);

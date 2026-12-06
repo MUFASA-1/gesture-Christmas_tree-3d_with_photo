@@ -11,18 +11,12 @@ import { presentPhoto, dismissPhoto } from './photo-presentation.js';
 const frame = document.getElementById('card-photo');
 let startTime;
 let photoTimer;
-let currentPhoto;
 let photosReady = false;
 let pendingCard = false;
 let revealed = false;
 
-export function cardPhoto() {
-    return currentPhoto ?? getFirstPhoto();
-}
-
 export function showCard(image = getFirstPhoto()) {
     if (!image) return;
-    currentPhoto = image;
     presentPhoto(frame, image, () => setCardFraming(frame, true));
     clearTimeout(photoTimer);
     photoTimer = setTimeout(hideCard, 5200);
@@ -30,7 +24,6 @@ export function showCard(image = getFirstPhoto()) {
 
 export function hideCard() {
     clearTimeout(photoTimer);
-    currentPhoto = null;
     setCardFraming(frame, false);
     dismissPhoto(frame);
 }

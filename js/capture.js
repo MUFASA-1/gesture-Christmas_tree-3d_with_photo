@@ -1,23 +1,15 @@
 import * as THREE from 'three';
-import { renderer } from './scene.js';
-import { createCardTree } from './tree.js';
-import { cardPhoto } from './opening.js';
+import { camera, renderer, scene } from './scene.js';
+import { drawAtmosphere } from './atmosphere.js';
 import { splitGraphemes } from './greeting.js';
-import { greetingFontsReady, contentLayout, fitCardPhoto } from './greeting-layout.js';
+import { greetingFontsReady } from './greeting-layout.js';
 
 /**
  * @returns {Promise<boolean>} 是否成功触发保存
  */
 export async function saveImage() {
     await greetingFontsReady();
-    const gl = renderer.domElement;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = gl.width;
-    canvas.height = gl.height;
-    const ctx = canvas.getContext('2d');
-
-    drawCard(ctx, gl, cardPhoto());
+    const canvas = await captureFrame();
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) return false;
@@ -52,59 +44,73 @@ function isIOS() {
     return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
-function drawCard(ctx, gl, photo) {
-    const scaleX = gl.width / innerWidth;
-    const scaleY = gl.height / innerHeight;
-    const layout = contentLayout(Boolean(photo));
-    renderTree(ctx, gl, layout, scaleX, scaleY);
+function captureFrame() {
+    const width = innerWidth;
+    const height = innerHeight;
+    const gl = renderer.domElement;
+    const originalRatio = renderer.getPixelRatio();
+    const originalSize = renderer.getSize(new THREE.Vector2());
+    const context = renderer.getContext();
+    const renderLimit = context.getParameter(context.MAX_RENDERBUFFER_SIZE);
+    const viewport = context.getParameter(context.MAX_VIEWPORT_DIMS);
+    const ratio = Math.min(Math.max(2, 2160 / width),
+        renderLimit / Math.max(width, height), viewport[0] / width, viewport[1] / height,
+        Math.sqrt(16e6 / (width * height)));
 
-    ctx.save();
-    ctx.scale(scaleX, scaleY);
-    if (photo) drawPhoto(ctx, photo, layout);
-    drawGreeting(ctx);
-    ctx.restore();
-}
-
-function renderTree(ctx, gl, layout, scaleX, scaleY) {
-    const { cardScene, cardPoints } = createCardTree();
-    const density = Math.min(layout.treeWidth * scaleX / 27, layout.areaHeight * scaleY / 34);
-    cardPoints.material.size *= density / renderer.getPixelRatio();
-    const left = -layout.treeCenterX * scaleX / density;
-    const top = layout.centerY * scaleY / density + 1.8;
-    const camera = new THREE.OrthographicCamera(
-        left, left + gl.width / density, top, top - gl.height / density, 0.1, 200
-    );
-    camera.position.z = 60;
+    const snapshot = new Image();
+    let canvas;
+    let dataURL;
     try {
-        renderer.render(cardScene, camera);
-        ctx.drawImage(gl, 0, 0);
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(width, height, false);
+        renderer.render(scene, camera);
+        dataURL = gl.toDataURL('image/png');
+        canvas = document.createElement('canvas');
+        canvas.width = gl.width;
+        canvas.height = gl.height;
     } finally {
-        for (const child of cardScene.children) {
-            if (child.isPoints) {
-                child.geometry.dispose();
-                child.material.dispose();
-            }
-        }
+        renderer.setPixelRatio(originalRatio);
+        renderer.setSize(originalSize.x, originalSize.y, false);
+        renderer.render(scene, camera);
     }
+
+    const ctx = canvas.getContext('2d');
+    ctx.scale(canvas.width / width, canvas.height / height);
+    drawAtmosphere(ctx, width, height, canvas.width / width);
+    snapshot.src = dataURL;
+    return snapshot.decode().then(() => {
+        ctx.drawImage(snapshot, 0, 0, width, height);
+        drawOpenPhoto(ctx);
+        drawGreeting(ctx);
+        return canvas;
+    });
 }
 
-function drawPhoto(ctx, photo, layout) {
-    const { width: w, height: h } = fitCardPhoto(layout, photo.width, photo.height);
-    const x = layout.photoCenterX - w / 2;
-    const y = layout.centerY - h / 2;
-    ctx.save();
-    ctx.shadowColor = '#0006';
-    ctx.shadowBlur = 26;
-    ctx.shadowOffsetY = 8;
-    ctx.beginPath();
-    ctx.roundRect(x - 3.5, y - 3.5, w + 7, h + 7, 3);
-    ctx.fillStyle = '#22192a';
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = '#e7bb72';
-    ctx.stroke();
-    ctx.drawImage(photo, x, y, w, h);
-    ctx.restore();
+function drawOpenPhoto(ctx) {
+    for (const frame of document.querySelectorAll('#card-photo:not([hidden]), #photo-view:not([hidden])')) {
+        const image = frame.firstElementChild;
+        if (!image.complete || !image.naturalWidth) continue;
+        const box = frame.getBoundingClientRect();
+        const photo = image.getBoundingClientRect();
+        const style = getComputedStyle(frame);
+        ctx.save();
+        ctx.globalAlpha = Number(style.opacity);
+        ctx.shadowColor = 'rgba(0,0,0,.45)';
+        ctx.shadowBlur = 50;
+        ctx.shadowOffsetY = 18;
+        ctx.beginPath();
+        ctx.roundRect(box.x, box.y, box.width, box.height, 10);
+        ctx.fillStyle = style.backgroundColor;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = style.borderColor;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(photo.x, photo.y, photo.width, photo.height, 5);
+        ctx.clip();
+        ctx.drawImage(image, photo.x, photo.y, photo.width, photo.height);
+        ctx.restore();
+    }
 }
 
 function drawGreeting(ctx) {
@@ -121,19 +127,8 @@ function drawGreeting(ctx) {
         ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
     }
 
-    for (const label of panel.querySelectorAll('h1, p:not([hidden])')) {
+    for (const label of panel.querySelectorAll('h1, p:not([hidden], #christmas-countdown)')) {
         const style = getComputedStyle(label);
-        if (label.id === 'christmas-countdown') {
-            const badge = label.getBoundingClientRect();
-            ctx.save();
-            ctx.beginPath();
-            ctx.roundRect(badge.x, badge.y, badge.width, badge.height, 12);
-            ctx.fillStyle = style.backgroundColor;
-            ctx.fill();
-            ctx.strokeStyle = style.borderColor;
-            ctx.stroke();
-            ctx.restore();
-        }
         ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
         ctx.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
         ctx.textAlign = 'center';

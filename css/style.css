@@ -488,11 +488,10 @@ body:is([data-style="pink"], [data-style="ice"]) #greeting {
     top: var(--card-center-y, 54%);
     transform: translate(-50%, -50%);
     padding: 4px;
-    border: 1px solid color-mix(in srgb, var(--photo-glow) 52%, transparent);
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--photo-glow) 9%, #110d1d);
-    box-shadow: 0 0 22px color-mix(in srgb, var(--photo-glow) 33%, transparent),
-        0 12px 32px #0007;
+    border: 1px solid #e8c88a;
+    border-radius: 10px;
+    background: #f6f0e4;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
     cursor: pointer;
 }
 
@@ -501,11 +500,8 @@ body:is([data-style="pink"], [data-style="ice"]) #greeting {
     width: var(--card-photo-width, 40vw);
     height: var(--card-photo-height, auto);
     object-fit: contain;
-    border-radius: 9px;
-    mask-image:
-        linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
-        linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
-    mask-composite: intersect;
+    border-radius: 5px;
+    outline: 1px solid rgba(0, 0, 0, .10);
 }
 
 :is(#photo-view, #card-photo).photo-leaving { pointer-events: none; }
@@ -604,20 +600,21 @@ body {
     height: clamp(136px, 38vh, 430px);
     left: -14%;
     top: 6%;
-    opacity: .48;
+    opacity: .40;
+    filter: blur(14px);
     transform: rotate(-6deg) translate3d(-1%, 0, 0);
     animation: aurora-flow 28s ease-in-out infinite alternate;
 }
 
 .aurora-ribbon:nth-child(2) {
     top: 15%;
-    opacity: .36;
+    opacity: .31;
     transform: rotate(4deg) translate3d(2%, -6%, 0);
     animation: aurora-backflow 35s ease-in-out infinite alternate;
 }
 
-body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-ribbon { opacity: .38; }
-body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-ribbon:nth-child(2) { opacity: .27; }
+body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-ribbon { opacity: .31; }
+body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-ribbon:nth-child(2) { opacity: .23; }
 
 @keyframes aurora-flow {
     to { transform: rotate(-3deg) translate3d(3%, 11%, 0) scaleY(.93); }
@@ -629,27 +626,22 @@ body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-r
 
 .aurora-still .aurora-ribbon { animation-play-state: paused; }
 
-.sky-ridges,
-.sky-ridges::before {
+.sky-ridges {
     position: absolute;
     inset: auto 0 0;
-    height: clamp(65px, 16vh, 180px);
+    height: clamp(65px, 19vh, 180px);
 }
 
-.sky-ridges::before,
-.sky-ridges::after {
-    content: '';
+.sky-ridges i,
+.sky-ridges i::before {
     position: absolute;
     inset: 0;
-    background: linear-gradient(color-mix(in srgb, var(--sky-snow) 18%, var(--sky-base)), var(--sky-base) 78%);
-    clip-path: polygon(0 75%, 5% 62%, 11% 32%, 15% 45%, 20% 17%, 26% 46%, 30% 42%, 37% 71%, 43% 54%,
-        48% 63%, 54% 34%, 58% 48%, 64% 26%, 70% 59%, 75% 47%, 80% 64%, 88% 31%, 94% 57%, 100% 50%, 100% 100%, 0 100%);
 }
 
-.sky-ridges::after {
-    background: linear-gradient(color-mix(in srgb, var(--sky-base) 83%, #1e2747), #050814);
-    clip-path: polygon(0 83%, 8% 73%, 14% 48%, 19% 64%, 25% 52%, 32% 80%, 38% 70%, 45% 84%,
-        53% 67%, 62% 91%, 68% 70%, 77% 83%, 84% 61%, 89% 73%, 96% 53%, 100% 67%, 100% 100%, 0 100%);
+.sky-ridges i::before {
+    content: '';
+    background: currentColor;
+    clip-path: var(--ridge-lip);
 }
 
 #night-stars span {
@@ -661,8 +653,8 @@ body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-r
     animation: night-twinkle 5.8s ease-in-out infinite alternate;
 }
 
-#night-stars span:nth-child(2) { animation-delay: -2.2s; }
-#night-stars span:nth-child(3) { animation-delay: -4.4s; width: 2px; height: 2px; }
+#night-stars span:nth-child(2) { width: 1.5px; height: 1.5px; animation-duration: 8.2s; animation-delay: -2.2s; }
+#night-stars span:nth-child(3) { width: 2px; height: 2px; animation-duration: 11s; animation-delay: -4.4s; }
 
 @keyframes night-twinkle {
     from { opacity: .15; }

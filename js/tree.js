@@ -3,10 +3,9 @@ import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
 import { scene, mainGroup, camera, clock } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
-import { glowTexture, glowStrength } from './utils.js';
+import { glowTexture } from './utils.js';
 
 import { createGifts } from './gifts.js';
-import { clonePhotoForExport } from './floating-photos.js';
 
 let star;
 let gifts;
@@ -14,24 +13,23 @@ let ornaments;
 let dust;
 const white = new THREE.Color(0xffffff);
 const twinkleTime = { value: 0 };
-const frozenTime = { value: 0 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let starTexture;
 
 function starlightTexture() {
     if (starTexture) return starTexture;
     const texture = document.createElement('canvas');
-    texture.width = texture.height = 64;
+    texture.width = texture.height = 128;
     const ctx = texture.getContext('2d');
-    const radial = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    const radial = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
     radial.addColorStop(0, 'rgba(255,255,255,1)');
-    radial.addColorStop(0.28, 'rgba(255,255,255,1)');
+    radial.addColorStop(0.18, 'rgba(255,255,255,1)');
     radial.addColorStop(0.43, 'rgba(255,255,255,.88)');
     radial.addColorStop(0.52, 'rgba(255,255,255,.13)');
     radial.addColorStop(0.78, 'rgba(255,255,255,.035)');
     radial.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = radial;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(0, 0, 128, 128);
     starTexture = new THREE.CanvasTexture(texture);
     return starTexture;
 }
@@ -46,25 +44,23 @@ export function createTree() {
     const accentColor = new THREE.Color(colors.treeHighlights?.[0] ?? colors.accentRed).lerp(gold, 0.25);
     const light = new THREE.Color(colors.treeHighlights?.[1] ?? colors.champagneGold).lerp(white, 0.68);
     const particles = [];
-    let flares = { low: 22, medium: 32, high: 45 }[CONFIG.activeQuality];
+    const flareCount = Math.round(CONFIG.particles.count * 0.12);
     for (let i = 0; i < CONFIG.particles.count; i++) {
         const holder = new THREE.Object3D();
         const shade = Math.random();
-        holder.scale.setScalar(shade > 0.9 ? 0.57 + Math.random() * 0.31 : 0.33 + Math.random() * 0.36);
+        const flare = (i * 17) % CONFIG.particles.count < flareCount;
+        const size = 0.28 + Math.random() * 0.22;
+        holder.scale.setScalar(size * (flare ? 1.3 + Math.random() * 0.4 : 1));
         const particle = new Particle(holder, 'ORNAMENT');
-        const level = particle.posTree.y / CONFIG.particles.treeHeight + 0.5;
+        const level = THREE.MathUtils.clamp(particle.posTree.y / CONFIG.particles.treeHeight + 0.5, 0, 1);
         const band = Math.min(1, Math.floor(level * 2));
         const color = mid[band].clone().lerp(mid[band + 1], level * 2 - band);
         if (shade < 0.34) color.lerp(base, 0.61).multiplyScalar(0.73);
         else if (shade > 0.9) color.lerp(light, 0.81);
         else if (shade > 0.81) color.lerp(accentColor, 0.62);
         else color.lerp(light, 0.15);
-        particle.flare = flares > 0 && level > 0.66 && shade > 0.76;
-        if (particle.flare) {
-            flares--;
-            color.copy(light);
-            particle.baseScale *= 2.1;
-        }
+        particle.flare = flare;
+        if (flare) color.lerp(light, 0.78);
         particle.color = color;
         particles.push(particle);
     }
@@ -75,16 +71,14 @@ export function createTree() {
     star = createStar();
     scene.add(star);
     gifts = createGifts();
-    scene.add(gifts);
-    if (CONFIG.activeQuality !== 'low') {
-        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-            color: 0xffc16a, map: glowTexture(), opacity: 0.32 * glowStrength(),
-            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        }));
-        halo.scale.setScalar(5.3);
-        halo.position.z = 0.22;
-        star.add(halo);
-    }
+    mainGroup.add(gifts);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        color: 0xffc978, map: glowTexture(), opacity: 0.3,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    }));
+    halo.scale.setScalar(4.8);
+    halo.position.z = 0.22;
+    star.add(halo);
 }
 
 export function createDust() {
@@ -122,9 +116,9 @@ export function updateStar(dt) {
     star.scale.setScalar(reveal);
     star.lookAt(camera.position);
     gifts.scale.setScalar(STATE.opening ? THREE.MathUtils.smoothstep(STATE.opening.gather, 0.6, 1) : 1);
-    star.material.emissiveIntensity = 0.9 + 0.25 * Math.sin(clock.elapsedTime * 1.6);
+    star.material.emissiveIntensity = 0.6;
     const halo = star.children[0];
-    if (halo) halo.material.opacity = (0.27 + 0.07 * Math.sin(clock.elapsedTime * 1.6)) * glowStrength();
+    halo.material.opacity = reduceMotion.matches ? 0.30 : 0.31 + 0.03 * Math.sin(clock.elapsedTime * 1.6);
 
     if (!reduceMotion.matches) twinkleTime.value = clock.elapsedTime;
     refreshPoints(ornaments);
@@ -134,7 +128,7 @@ export function updateStar(dt) {
     if (dust.visible) refreshPoints(dust);
 }
 
-function makePoints(particles, opacity, settled = false) {
+function makePoints(particles, opacity) {
     const geometry = new THREE.BufferGeometry();
     const positions = new THREE.Float32BufferAttribute(new Float32Array(particles.length * 3), 3);
     const scales = new THREE.Float32BufferAttribute(new Float32Array(particles.length), 1);
@@ -142,25 +136,21 @@ function makePoints(particles, opacity, settled = false) {
     const variation = new THREE.Float32BufferAttribute(new Float32Array(particles.length * 2), 2);
     particles.forEach((particle, index) => {
         const { r, g, b } = particle.color;
-        colors.setXYZ(index, r, g, b);
+        colors.setXYZ(index, r * 1.18, g * 1.18, b * 1.18);
         variation.setXY(index, particle.phase, particle.flare ? 1 : 0);
-        if (!settled) return;
-        const { x, y, z } = particle.posTree;
-        positions.setXYZ(index, x, y, z);
-        scales.setX(index, particle.baseScale);
     });
-    geometry.setAttribute('position', settled ? positions : positions.setUsage(THREE.DynamicDrawUsage));
-    geometry.setAttribute('particleSize', settled ? scales : scales.setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('particleSize', scales.setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('color', colors);
     geometry.setAttribute('particleVariation', variation);
     const material = new THREE.PointsMaterial({
         size: 1.02, map: starlightTexture(), opacity, vertexColors: true,
-        transparent: true, depthWrite: false, toneMapped: false, fog: Boolean(particles[0]?.isDust),
+        transparent: true, depthWrite: false, fog: Boolean(particles[0]?.isDust),
         // 正常混合让浅色背景上的同色辉光也保留细节。
         blending: THREE.NormalBlending,
     });
     material.onBeforeCompile = (shader) => {
-        shader.uniforms.twinkleTime = settled ? frozenTime : twinkleTime;
+        shader.uniforms.twinkleTime = twinkleTime;
         const varyings = 'varying float vFlare; varying float vSparkle; varying float vParticleSize;';
         shader.vertexShader = shader.vertexShader
             .replace('void main() {', `${varyings}
@@ -229,40 +219,12 @@ function createStar() {
     geometry.center();
 
     const material = new THREE.MeshStandardMaterial({
-        color: 0xffdd88,
-        emissive: 0xffaa00, emissiveIntensity: 1.0,
-        metalness: 1.0, roughness: 0,
+        color: 0xffd9a0,
+        emissive: 0xffb84d, emissiveIntensity: 0.6,
+        metalness: 0.3, roughness: 0.35, envMapIntensity: 0.38, fog: false,
     });
 
     const star = new THREE.Mesh(geometry, material);
     star.position.set(0, CONFIG.particles.treeHeight / 2 + 1.2, 0);
     return star;
-}
-
-
-/** 为贺卡生成树形定格，借用实时场景的材质与环境贴图。 */
-export function createCardTree() {
-    const cardScene = new THREE.Scene();
-    cardScene.background = new THREE.Color(CONFIG.colors.bg);
-    cardScene.environment = scene.environment;
-    cardScene.fog = scene.fog;
-    for (const child of [...scene.children, ...mainGroup.children]) {
-        if (child.isLight) cardScene.add(child.clone());
-    }
-    const cardStar = new THREE.Mesh(star.geometry, star.material);
-    cardStar.position.copy(star.position);
-    cardScene.add(cardStar);
-    // 正交相机的 PointsMaterial 默认使用像素大小，按输出比例放大圆点。
-    const cardPoints = makePoints(ornaments.userData.particles, 0.92, true);
-    cardScene.add(cardPoints);
-    for (const particle of particleSystem) {
-        if (particle.type !== 'PHOTO') continue;
-        const photo = clonePhotoForExport(particle.mesh);
-        photo.position.copy(particle.posTree);
-        photo.scale.setScalar(particle.baseScale);
-        photo.lookAt(0, photo.position.y, 0);
-        photo.rotateY(Math.PI);
-        cardScene.add(photo);
-    }
-    return { cardScene, cardPoints };
 }

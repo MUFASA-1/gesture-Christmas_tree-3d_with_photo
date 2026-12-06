@@ -5,6 +5,9 @@ import { damp } from './utils.js';
 
 const target = new THREE.Vector3();
 const inverse = new THREE.Matrix4();
+const worldPhoto = new THREE.Vector3();
+const inverseTreeRotation = new THREE.Quaternion();
+const worldFacing = new THREE.Euler(0, 0, 0, 'YXZ');
 const FOCUS_WORLD_POS = new THREE.Vector3(0, 2, 35);
 export const particleSystem = [];
 
@@ -36,9 +39,12 @@ export class Particle {
 
         const { treeHeight, treeRadius } = CONFIG.particles;
         const level = Math.pow(Math.random(), 0.8);
-        const spiral = level * 50 * Math.PI + Math.random() * Math.PI;
+        const treeAngle = level * Math.PI * 2 * 3 + (Math.random() - 0.5) * 0.9;
+        // 用较宽的散布填满圆锥，三圈主走向只保留为密度变化。
+        const spread = treeAngle + (Math.random() < 0.74 ? Math.random() * Math.PI * 2 : 0);
+        const height = (level - 0.5) * treeHeight + (Math.random() - 0.5) * 0.5;
         const r = Math.max(treeRadius * (1 - level), 0.5) * (0.78 + Math.random() * 0.26);
-        this.posTree.set(Math.cos(spiral) * r, (level - 0.5) * treeHeight, Math.sin(spiral) * r);
+        this.posTree.set(Math.cos(spread) * r, height, Math.sin(spread) * r);
     }
 
     update(mode, focused, time, opening, move, focusMove, resize) {
@@ -73,12 +79,10 @@ export class Particle {
 
         this.mesh.scale.setScalar(THREE.MathUtils.lerp(this.mesh.scale.x, size, resize));
         if (isPhoto) {
-            if (mode === 'TREE' && !this.featureAnchor) {
-                this.mesh.lookAt(0, this.mesh.position.y, 0);
-                this.mesh.rotateY(Math.PI);
-            } else {
-                this.mesh.lookAt(camera.position);
-            }
+            this.mesh.getWorldPosition(worldPhoto);
+            worldFacing.y = Math.atan2(camera.position.x - worldPhoto.x, camera.position.z - worldPhoto.z);
+            worldFacing.z = Math.sin(this.phase) * 0.06;
+            this.mesh.quaternion.setFromEuler(worldFacing).premultiply(inverseTreeRotation);
         }
     }
 }
@@ -86,6 +90,7 @@ export class Particle {
 export function updateParticles(dt, mode, focusTarget) {
     const focused = mode === 'FOCUS' ? focusTarget : null;
     inverse.copy(mainGroup.matrixWorld).invert();
+    mainGroup.getWorldQuaternion(inverseTreeRotation).invert();
     const move = damp(mode === 'TREE' ? 2.05 : 1.23, dt);
     const focusMove = damp(5, dt);
     const resize = damp(4, dt);

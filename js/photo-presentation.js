@@ -17,7 +17,6 @@ export function presentPhoto(frame, image, onLayout) {
     frame.inert = false;
     frame.classList.remove('photo-leaving');
     const color = '#' + CONFIG.colors.champagneGold.toString(16).padStart(6, '0');
-    frame.style.setProperty('--photo-glow', color);
     onLayout();
 
     const landed = () => {
