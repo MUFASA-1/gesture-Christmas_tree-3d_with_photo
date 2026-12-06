@@ -8,6 +8,7 @@ import { createSnow, updateSnow } from './snow.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
 import { updateParticles } from './particle.js';
 import { initGestures } from './gestures.js';
+import { updatePhotoInteraction } from './photo-interaction.js';
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { prepareNameIntro, updateNameIntro } from './name-intro.js';
@@ -72,11 +73,13 @@ function animate() {
 
     controls.update();
     updateNameIntro();
+    updatePhotoInteraction(performance.now());
     composer.render();
 }
 
 /** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */
 function updateRotation(dt) {
+    if (STATE.photoHover) return;
     if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
         const targetY = STATE.hand.x * Math.PI * 0.9;
         const targetX = STATE.hand.y * Math.PI * 0.25;

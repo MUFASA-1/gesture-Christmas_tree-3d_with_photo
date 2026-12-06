@@ -122,7 +122,7 @@ function onKeyDown(e) {
 
 /** 面向用户的一行提示。 */
 export function setStatus(text) {
-    if (statusEl) statusEl.textContent = text;
+    if (statusEl && statusEl.textContent !== text) statusEl.textContent = text;
 }
 
 /** 手势原始数值，只有按过 D 才可见。 */

@@ -90,7 +90,7 @@
                 <li>
                     <span class="gesture-emoji">🤏</span>
                     <strong>捏合手指</strong>
-                    <span>随机抓一张照片放大到眼前</span>
+                    <span>食指悬停 0.8 秒或捏合确认 · 张开手掌放回</span>
                 </li>
             </ul>
             <p class="onboarding-note">
@@ -100,10 +100,12 @@
         </div>
     </div>
 
+    <div id="photo-view" hidden><img alt="选中的照片"></div>
+    <div id="hand-cursor" hidden aria-hidden="true"></div>
     <div id="webcam-wrapper">
         <video id="webcam" autoplay playsinline muted></video>
         <div id="debug-info">—</div>
-        <div id="status-info">Initializing…</div>
+        <div id="status-info" role="status">Initializing…</div>
     </div>
 
     <audio id="bgm" src="assets/music-1.mp3" loop preload="none"></audio>

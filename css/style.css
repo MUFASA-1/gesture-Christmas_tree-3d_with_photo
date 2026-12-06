@@ -461,3 +461,38 @@ input[type='file'] {
         letter-spacing: 2px;
     }
 }
+
+#hand-cursor {
+    position: fixed;
+    z-index: 30;
+    pointer-events: none;
+    width: 24px;
+    height: 24px;
+    transform: translate(-50%, -50%);
+    border: 2px solid #fff2ac;
+    border-radius: 50%;
+    box-shadow: 0 0 10px #ffcc66;
+    transition: opacity .25s, border-color .15s;
+}
+#hand-cursor.hovering {
+    background: conic-gradient(#ffdb72 var(--progress, 0deg), #17172b99 0);
+}
+#hand-cursor.selected { border-color: #80fff0; }
+#hand-cursor.lost { opacity: .16; }
+#photo-view {
+    position: fixed;
+    z-index: 21;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    border: 2px solid #ffd986;
+    background: #120e1a;
+    box-shadow: 0 10px 36px #0008;
+    cursor: pointer;
+}
+#photo-view img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 76vw;
+    max-height: 67vh;
+}

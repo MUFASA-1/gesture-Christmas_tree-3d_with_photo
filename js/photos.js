@@ -133,6 +133,7 @@ function addPhotoToScene(texture, index = Infinity) {
 
     const group = new THREE.Group();
     group.add(frame, photo);
+    group.userData.photo = { image: texture.image, width: frame.scale.x * 1.4, height: frame.scale.y * 1.4 };
     group.scale.setScalar(0.8);
 
     if (index < firstPhotoIndex) {

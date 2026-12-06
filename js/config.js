@@ -63,7 +63,7 @@ export const CONFIG = {
     gestures: {
         fistExtensionRatio: 1.5,   // 低于此值判定为握拳
         openExtensionRatio: 1.7,   // 高于此值判定为张开
-        pinchRatio: 0.35,          // 低于此值判定为捏合
+        pinchRatio: 0.52,          // 低于此值判定为捏合
         minHandSize: 0.02,         // 手太小（太远）时忽略，避免抖动
     },
 };
@@ -94,7 +94,8 @@ const STYLE_PRESETS = {
 export const STATE = {
     mode: 'TREE',                  // TREE | SCATTER | FOCUS
     focusTarget: null,
-    hand: { detected: false, x: 0, y: 0 },
+    hand: { detected: false, positioned: false, x: 0, y: 0 },
+    photoHover: null,
     rotation: { x: 0, y: 0 },
     userControllingCamera: false,  // 鼠标拖拽期间暂停自转
 };
