@@ -5,25 +5,29 @@
  * 都只会让手势失效，绝不能影响 3D 场景的渲染 —— 旧版本把 `await initMediaPipe()`
  * 放在 init() 里且没有兜底，模型下载一失败就永远停在 loading 界面。
  */
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, GestureRecognizer, HandLandmarker } from '@mediapipe/tasks-vision';
 import { CONFIG, STATE } from './config.js';
 import { trackHand, loseHand } from './hand-tracking.js';
 import { confirmPhoto, openPalm, closePhoto } from './photo-interaction.js';
 import { setStatus, setDebug } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
-const MODEL_PATH =
+const GESTURE_MODEL =
+    'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
+const LANDMARK_MODEL =
     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 // 连续出错多少帧才提示用户（偶发单帧失败不值得打扰）
 const ERROR_LIMIT = 30;
 
-let handLandmarker = null;
+let detect = null;
+let fallback = false;
+const cursor = document.getElementById('hand-cursor');
 let video = null;
 let lastVideoTime = -1;
 let consecutiveErrors = 0;
 let lastFrame = -Infinity;
-const pose = { candidate: null, count: 0, active: null };
+const pose = { active: null, pinchFrames: 0 };
 
 /** @returns {Promise<boolean>} 手势是否成功启用 */
 export async function initGestures() {
@@ -31,14 +35,28 @@ export async function initGestures() {
 
     try {
         const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
-        handLandmarker = await HandLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: MODEL_PATH, delegate: 'GPU' },
+        const options = {
             runningMode: 'VIDEO',
             numHands: 1,
             minHandDetectionConfidence: 0.6,
             minHandPresenceConfidence: 0.6,
             minTrackingConfidence: 0.6,
-        });
+        };
+        try {
+            const recognizer = await GestureRecognizer.createFromOptions(vision, {
+                ...options,
+                baseOptions: { modelAssetPath: GESTURE_MODEL, delegate: 'GPU' },
+            });
+            detect = (frame, now) => recognizer.recognizeForVideo(frame, now);
+        } catch (error) {
+            console.warn('[tree] GestureRecognizer 加载失败，改用四指关节规则', error);
+            const landmarker = await HandLandmarker.createFromOptions(vision, {
+                ...options,
+                baseOptions: { modelAssetPath: LANDMARK_MODEL, delegate: 'GPU' },
+            });
+            detect = (frame, now) => landmarker.detectForVideo(frame, now);
+            fallback = true;
+        }
     } catch (err) {
         console.warn('[tree] 手势模型加载失败，仅鼠标模式可用', err);
         disableWebcamUI('手势模型加载失败 · 鼠标仍可操作');
@@ -76,15 +94,17 @@ function predictWebcam() {
     // 丢失、ROI 异常），循环就再也排不上队，手势会在余下的整个会话里静默失效。
     requestAnimationFrame(predictWebcam);
 
-    if (!handLandmarker || video.currentTime === lastVideoTime) {
+    if (!detect || video.currentTime === lastVideoTime) {
         if (STATE.hand.detected && performance.now() - lastFrame > 150) reportLost();
         return;
     }
-    lastFrame = performance.now();
+    const now = performance.now();
+    if (STATE.hand.detected && now - lastFrame > 150) reportLost();
+    lastFrame = now;
     lastVideoTime = video.currentTime;
 
     try {
-        processGestures(handLandmarker.detectForVideo(video, performance.now()));
+        processGestures(detect(video, now), now);
     } catch (err) {
         reportLost();
         // 偶发一帧失败无所谓，下一帧再来；连续失败才值得提醒
@@ -100,14 +120,17 @@ function predictWebcam() {
 
 function reportLost() {
     loseHand(STATE.hand, pose);
-    setStatus('未识别到手 · 请把手伸入画面中央');
+    cursor.classList.remove('pose-holding');
+    setStatus(fallback ? '四指规则模式 · 请把手伸入画面中央' : '未识别到手 · 请把手伸入画面中央');
     setDebug('—');
 }
 
-function processGestures(result) {
+function processGestures(result, now) {
     const lm = result.landmarks?.[0];
-    if (!trackHand(STATE.hand, pose, lm, CONFIG.gestures, (action) => {
-        if (STATE.opening || !document.getElementById('onboarding').hidden) return;
+    const blocked = STATE.opening || !document.getElementById('onboarding').hidden;
+    if (blocked) loseHand(STATE.hand, pose);
+    if (!trackHand(STATE.hand, pose, lm, CONFIG.gestures, result.gestures?.[0]?.[0], fallback, now, (action) => {
+        if (blocked) return;
         if (action === 'pinch') confirmPhoto();
         if (action === 'open') openPalm();
         if (action === 'fist' && !closePhoto()) {
@@ -119,6 +142,8 @@ function processGestures(result) {
         return;
     }
 
-    setStatus('已识别到手 · 食指悬停可选照片');
+    cursor.classList.toggle('pose-holding', !blocked && pose.progress > 0);
+    cursor.style.setProperty('--pose-progress', pose.progress * 360 + 'deg');
+    setStatus(fallback ? '四指规则模式 · 食指悬停可选照片' : '已识别到手 · 食指悬停可选照片');
     setDebug(`x ${STATE.hand.x.toFixed(2)} · y ${STATE.hand.y.toFixed(2)} · ${pose.active ?? '—'}`);
 }

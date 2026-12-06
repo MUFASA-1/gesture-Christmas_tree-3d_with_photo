@@ -529,3 +529,8 @@ body.ui-hidden-all.opening .controls-wrapper { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
     #card-photo:not([hidden]) { animation: none; }
 }
+
+#hand-cursor.pose-holding {
+    background: conic-gradient(#fff1a7 var(--pose-progress, 0deg), #17172bcc 0);
+    border-color: #fff1a7;
+}
