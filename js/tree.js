@@ -6,6 +6,7 @@ import { Particle, particleSystem } from './particle.js';
 import { glowTexture, seededRandom } from './utils.js';
 
 import { createGifts } from './gifts.js';
+import { createOrnaments } from './ornaments.js';
 
 let star;
 let gifts;
@@ -13,6 +14,7 @@ let ornaments;
 let lightRoute;
 let foliage;
 let groundLights;
+let hangingOrnaments;
 let dust;
 const white = new THREE.Color(0xffffff);
 const twinkleTime = { value: 0 };
@@ -79,6 +81,8 @@ export function createTree() {
         mainGroup.add(lightRoute);
         groundLights = createGroundLights();
         mainGroup.add(groundLights);
+        hangingOrnaments = createOrnaments();
+        mainGroup.add(hangingOrnaments);
     }
 
     star = createStar();
@@ -259,6 +263,7 @@ function createLightRoute(color) {
             strength: { value: 0 },
             pathReveal: { value: 1 },
             pixelRatio: { value: 1 },
+            clock: twinkleTime,
         },
         vertexShader: `
             uniform float pixelRatio;
@@ -278,6 +283,7 @@ function createLightRoute(color) {
             uniform vec3 observer;
             uniform float strength;
             uniform float pathReveal;
+            uniform float clock;
             varying vec2 path;
             varying vec3 localPoint;
             void main() {
@@ -289,8 +295,12 @@ function createLightRoute(color) {
                 float r = length(gl_PointCoord - 0.5) * 2.0;
                 float core = 1.0 - smoothstep(0.10, 0.35, r);
                 float halo = pow(max(0.0, 1.0 - r), 2.4) * 0.62;
-                gl_FragColor = vec4(mix(tint, vec3(1.0, 0.78, 0.86), path.y),
-                    (core + halo) * exposed * onset * sections * strength * (0.87 + head));
+                float key = fract(floor(path.x * 49.0) * 0.618);
+                vec3 colored = mix(vec3(1.0, 0.12, 0.47), vec3(0.12, 0.65, 1.0), smoothstep(0.27, 0.67, key));
+                vec3 lamp = mix(colored, tint, smoothstep(0.78, 0.98, key));
+                float pulse = 0.76 + 0.24 * sin(clock * 2.1 - path.x * 32.0);
+                gl_FragColor = vec4(mix(tint, lamp, 0.86),
+                    (core + halo) * exposed * onset * sections * strength * (pulse + head));
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
             }
@@ -328,11 +338,13 @@ export function createDust() {
     const particles = [];
     const color = new THREE.Color(CONFIG.colors.champagneGold).lerp(white, 0.22);
     const count = Math.round(CONFIG.particles.dustCount * 0.28);
+    const accents = [0xd078df, 0xfca7d4, 0x9485ff, 0x82d1ff, 0xffd6a0].map(tint => new THREE.Color(tint));
     for (let i = 0; i < count; i++) {
         const holder = new THREE.Object3D();
         holder.scale.setScalar(0.1 + Math.random() * 0.22);
         const particle = new Particle(holder, 'DUST', true);
-        particle.color = color;
+        particle.color = CONFIG.colors.crown ? accents[i % accents.length] : color;
+        if (CONFIG.colors.crown) particle.flare = i % 14 === 0;
         particles.push(particle);
     }
     dust = makePoints(particles, 0.51);
@@ -363,6 +375,7 @@ export function updateStar(dt) {
         const glow = gifts.userData.floorGlow;
         glow.material.opacity = 0.47 * (STATE.opening?.rootLight ?? 1);
         groundLights.material.opacity = 0.68 * (STATE.opening?.rootLight ?? 1);
+        hangingOrnaments.userData.update(camera, mainGroup, reduceMotion.matches ? 0 : clock.elapsedTime);
     }
     star.material.emissiveIntensity = CONFIG.colors.crown ? 0.25 : 0.6;
     const halo = star.children[0];
@@ -387,7 +400,7 @@ export function updateStar(dt) {
         coverage.value = reduceMotion.matches ? target : THREE.MathUtils.damp(coverage.value, target, 4.5, dt);
         foliage.visible = coverage.value > 0.003;
     }
-    const dustOpacity = STATE.mode === 'TREE' ? 0 : 0.51;
+    const dustOpacity = STATE.mode === 'TREE' ? 0 : (CONFIG.colors.crown ? 0.75 : 0.51);
     dust.material.opacity = THREE.MathUtils.damp(dust.material.opacity, dustOpacity, 3, dt);
     dust.visible = dust.material.opacity > 0.01;
     if (dust.visible) refreshPoints(dust);

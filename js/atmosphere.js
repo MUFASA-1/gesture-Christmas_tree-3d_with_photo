@@ -2,6 +2,7 @@
 import { CONFIG, STATE } from './config.js';
 import { setNearSnowEnabled } from './snow.js';
 import { reduceTreeDetail } from './tree.js';
+import { initSkyEffects, updateSkyEffects, drawSkyEffects, disableFireworks } from './sky-effects.js';
 
 const hex = (color) => '#' + color.toString(16).padStart(6, '0');
 const rgb = (color) => [color >> 16, (color >> 8) & 255, color & 255];
@@ -51,6 +52,7 @@ export function initAtmosphere() {
         starLayers.push({ cluster, points });
     }
     sky.append(stars);
+    initSkyEffects(sky);
     const ridges = document.createElement('div');
     ridges.className = 'sky-ridges';
     ridgeProfiles.forEach((profile, index) => {
@@ -167,6 +169,7 @@ export function drawAtmosphere(ctx, width, height, exportScale) {
     }
     ctx.restore();
 
+    drawSkyEffects(ctx, width, height);
     const ridgeHeight = Math.min(180, Math.max(65, height * 0.19));
     const ridgeTop = height - ridgeHeight;
     ridgeProfiles.forEach((profile, index) => {
@@ -194,15 +197,17 @@ export function drawAtmosphere(ctx, width, height, exportScale) {
 }
 
 export function updateAtmosphere(dt) {
+    updateSkyEffects(dt);
     if (!monitor || STATE.opening || document.hidden) return;
     interval += dt;
     frames++;
     if (interval < 3.2) return;
 
     if (frames / interval < 50) {
-        // 烟花已撤下。低帧率时先去近雪，再暂停极光，最后减点；保持像素倍率。
-        if (level === 0) setNearSnowEnabled(false);
-        else if (level === 1) sky.classList.add('aurora-still');
+        const stage = level - (CONFIG.colors.crown ? 1 : 0);
+        if (stage === -1) disableFireworks();
+        else if (stage === 0) setNearSnowEnabled(false);
+        else if (stage === 1) sky.classList.add('aurora-still');
         else if (!reduceTreeDetail()) monitor = false;
         level++;
     }

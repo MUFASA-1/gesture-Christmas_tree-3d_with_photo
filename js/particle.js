@@ -12,6 +12,9 @@ const FOCUS_WORLD_POS = new THREE.Vector3(0, 2, 35);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let previousMode = 'TREE';
 let transitionAge = 0;
+let scatterAngle = 0;
+let scatterSin = 0;
+let scatterCos = 1;
 export const particleSystem = [];
 
 export class Particle {
@@ -28,7 +31,7 @@ export class Particle {
         if (type !== 'PHOTO') {
             const settled = CONFIG.colors.crown && !isDust;
             this.mesh.position.copy(settled ? this.posTree : this.posScatter);
-            this.mesh.scale.setScalar(settled ? this.baseScale : 0);
+            this.mesh.scale.setScalar(settled && type !== 'DECORATION' ? this.baseScale : 0);
         }
     }
 
@@ -40,8 +43,11 @@ export class Particle {
         const x = Math.cos(angle) * radius;
         const y = Math.sin(angle) * radius;
         if (CONFIG.colors.crown) {
-            const lift = (random() - 0.5) * (2.1 + radius * 0.23);
-            this.posScatter.set(x * 0.83, y * 0.54 + lift + 0.9, y * 0.48 + (random() - 0.5) * 6);
+            const mist = this.isDust && random() < 0.24;
+            const arc = arm + radius * 0.23 + (random() - 0.5) * (mist ? 3.4 : 0.53);
+            const sweep = Math.sin(arc) * radius;
+            this.posScatter.set(Math.cos(arc) * radius * 0.78, sweep * 0.56 + (random() - 0.5) * 2.6 + 1,
+                sweep * 0.31 + (random() - 0.5) * 5);
         } else {
             this.posScatter.set(x, y * 0.53 + 2, y * 0.3 + (random() - 0.5) * 4);
         }
@@ -63,6 +69,7 @@ export class Particle {
 
     update(mode, focused, time, opening, move, focusMove, resize) {
         const isPhoto = this.type === 'PHOTO';
+        const isDecoration = this.type === 'DECORATION';
         const isFocused = focused === this.mesh;
         let destination = this.posTree;
         if (this.featureAnchor && mode === 'TREE') {
@@ -76,6 +83,15 @@ export class Particle {
             destination = target.copy(FOCUS_WORLD_POS).applyMatrix4(inverse);
         } else if (mode !== 'TREE') {
             destination = target.copy(this.posScatter);
+            if (CONFIG.colors.crown) {
+                const { x, y } = destination;
+                destination.x = x * scatterCos - (y - 1) * scatterSin;
+                destination.y = 1 + x * scatterSin + (y - 1) * scatterCos;
+                if (isPhoto || isDecoration) {
+                    const nearStar = 1 - THREE.MathUtils.smoothstep(Math.abs(destination.x), 2.6, 6);
+                    destination.y -= Math.max(0, destination.y - 8.0) * nearStar * 0.88;
+                }
+            }
             const breath = reduceMotion.matches ? 0 : Math.sin(time * 0.66 + this.phase);
             destination.y += breath * 0.75;
             destination.x += breath * 0.45;
@@ -83,19 +99,21 @@ export class Particle {
         let motion = isFocused ? focusMove : move;
         if (CONFIG.colors.crown && !opening && !isFocused && !reduceMotion.matches) {
             const delay = mode === 'TREE'
-                ? this.crownRole === 'tip' ? 0.22 : (isPhoto ? 0.32 : 0)
-                : this.crownRole === 'core' ? 0.34 : (isPhoto ? 0.39 : this.crownRole === 'tip' ? 0 : 0.12);
-            motion *= THREE.MathUtils.smoothstep(transitionAge, delay, delay + 0.18) * (isPhoto ? 0.86 : 1);
+                ? this.crownRole === 'tip' ? 0.22 : (isPhoto || isDecoration ? 0.32 : 0)
+                : this.crownRole === 'core' ? 0.34 : (isPhoto || isDecoration ? 0.39 : this.crownRole === 'tip' ? 0 : 0.12);
+            motion *= THREE.MathUtils.smoothstep(transitionAge, delay, delay + 0.18) * (isPhoto || isDecoration ? 0.86 : 1);
         }
         this.mesh.position.lerp(destination, motion);
 
         let size = this.baseScale;
-        if (opening && isPhoto && !this.featureAnchor) size *= opening.ornaments;
+        if (opening && isDecoration) size *= opening.light;
+        else if (opening && isPhoto && !this.featureAnchor) size *= opening.ornaments;
         else if (opening && !this.isDust) size *= opening.reveal;
         else if (this.isDust) size *= mode === 'TREE' ? 0 : 0.88 + 0.22 * Math.sin(time * 0.9 + this.phase);
         else if (isFocused) size = 4.5;
         else if (isPhoto && mode === 'SCATTER') size *= this.featureAnchor ? 0.88 : 1.75;
-        else if (!isPhoto && mode !== 'TREE') size *= 0.69;
+        else if (isDecoration && mode !== 'TREE') size *= 1.03;
+        else if (!isPhoto && mode !== 'TREE') size *= CONFIG.colors.crown ? 0.83 : 0.69;
         if (isPhoto && CONFIG.colors.crown && !this.featureAnchor) {
             const stowed = mode === 'TREE';
             if (stowed) size = 0;
@@ -127,6 +145,11 @@ export function updateParticles(dt, mode, focusTarget) {
     const focusMove = damp(5, dt);
     const resize = damp(4, dt);
     const time = clock.elapsedTime;
+    if (CONFIG.colors.crown && mode !== 'TREE' && !reduceMotion.matches) {
+        scatterAngle = (scatterAngle + dt * 0.13) % (2 * Math.PI);
+        scatterSin = Math.sin(scatterAngle);
+        scatterCos = Math.cos(scatterAngle);
+    }
     for (const particle of particleSystem) {
         if (!particle.detailCulled) particle.update(mode, focused, time, STATE.opening, move, focusMove, resize);
     }
