@@ -67,14 +67,26 @@ export const CONFIG = {
  * gold = 装饰球+相框，green = 树身方块，red = 点缀球，bg/fog = 背景。
  */
 const STYLE_PRESETS = {
-    pink:  { bg: 0x2b0a1e, fog: 0x2b0a1e, champagneGold: 0xffb7d5, deepGreen: 0x7a1f4d, accentRed: 0xff5c8a, snowTint: 0xffcade, skyGlow: 0xc64b8d, aurora: [0xe965b8, 0x9466eb, 0x554297] },
-    anime: { bg: 0x2b4a73, fog: 0x2b4a73, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81, snowTint: 0xb9dcff, skyGlow: 0x80bcea, aurora: [0x4dbfdb, 0x6396ff, 0x577bcf] },
+    pink:  {
+        bg: 0x2b0a1e, fog: 0x2b0a1e, champagneGold: 0xffb7d5, deepGreen: 0x7a1f4d, accentRed: 0xff5c8a, snowTint: 0xffcade, skyGlow: 0xc64b8d,
+        aurora: [0xe965b8, 0x9466eb, 0x554297],
+        treeGradient: [0xa63c77, 0xdf649f, 0xffb7d5],
+    },
+    anime: {
+        bg: 0x2b4a73, fog: 0x2b4a73, champagneGold: 0xffe066, deepGreen: 0x2fbf71, accentRed: 0xff6b81, snowTint: 0xb9dcff, skyGlow: 0x80bcea,
+        aurora: [0x4dbfdb, 0x6396ff, 0x577bcf],
+        treeGradient: [0x258b75, 0x43ab84, 0xf4db82],
+    },
     purple: {
         bg: 0x150a2b, fog: 0x150a2b, champagneGold: 0xc593ff, deepGreen: 0xa878ff, accentRed: 0xff68c7, snowTint: 0xc8b9ff, skyGlow: 0x9461d3,
         aurora: [0x60dbd6, 0x625bff, 0x9d69de],
         treeGradient: [0x834dff, 0x639dff, 0xff84d6], treeHighlights: [0xff79cb, 0xf7efff],
     },
-    ice:   { bg: 0x04101f, fog: 0x04101f, champagneGold: 0xdfe9ff, deepGreen: 0x0d3b4c, accentRed: 0x6fd3ff, snowTint: 0xc6eaff, skyGlow: 0x386f9f, aurora: [0x87c9ec, 0x9abff9, 0xbedee8] },
+    ice:   {
+        bg: 0x04101f, fog: 0x04101f, champagneGold: 0xdfe9ff, deepGreen: 0x0d3b4c, accentRed: 0x6fd3ff, snowTint: 0xc6eaff, skyGlow: 0x386f9f,
+        aurora: [0x87c9ec, 0x9abff9, 0xbedee8],
+        treeGradient: [0x387397, 0x82bbde, 0xe8f4ff],
+    },
 };
 
 (function applyStyle() {
