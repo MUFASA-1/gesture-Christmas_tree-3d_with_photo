@@ -170,6 +170,10 @@ MIT，见 [LICENSE](LICENSE)。
 
 未带 `order` 时读取默认示例照片。无效代号或加载不到订单照片时显示占位图。页面声明 `noindex`。GitHub Pages 和公开仓库中的照片可被直接访问，订单代号与 `noindex` 均不提供访问控制。
 
+## 背景素材
+
+紫粉款的烟花纹理取自 Jon Sullivan 的 [Firework.jpg](https://commons.wikimedia.org/wiki/File:Firework.jpg)，来源页标为公有领域。网页使用随仓库发布的本地图片。
+
 ## 添加音乐
 
 `assets/music-1.mp3` 是原有的《Jingle Bells》，原署名随曲目显示。`assets/music.json` 数组从第 1 首起按槽位编号，`null` 表示预留槽位。

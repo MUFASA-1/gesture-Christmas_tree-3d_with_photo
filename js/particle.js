@@ -43,11 +43,17 @@ export class Particle {
         const x = Math.cos(angle) * radius;
         const y = Math.sin(angle) * radius;
         if (CONFIG.colors.crown) {
-            const mist = this.isDust && random() < 0.24;
-            const arc = arm + radius * 0.23 + (random() - 0.5) * (mist ? 3.4 : 0.53);
-            const sweep = Math.sin(arc) * radius;
-            this.posScatter.set(Math.cos(arc) * radius * 0.78, sweep * 0.56 + (random() - 0.5) * 2.6 + 1,
-                sweep * 0.31 + (random() - 0.5) * 5);
+            const spread = random() * 2 - 1;
+            const depth = (random() - .5) * 16;
+            const ribbon = this.isDust ? random() < .54 : random() < .73;
+            const sweep = Math.sin(spread * 2.5);
+            if (ribbon) {
+                const breadth = 1.15 + 3.8 * (1 - Math.abs(spread));
+                const cross = (random() + random() - 1) * breadth;
+                this.posScatter.set(spread * 13.0 + cross * .72, sweep * 8.65 + cross + .7, depth);
+            } else {
+                this.posScatter.set((random() - .5) * 33, (random() - .5) * 28, depth);
+            }
         } else {
             this.posScatter.set(x, y * 0.53 + 2, y * 0.3 + (random() - 0.5) * 4);
         }

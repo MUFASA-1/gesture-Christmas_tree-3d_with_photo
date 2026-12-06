@@ -10,11 +10,12 @@ export function createSnow() {
     const count = CONFIG.particles.snowCount;
     const tint = new THREE.Color(CONFIG.colors.snowTint);
     const far = tint.clone().lerp(new THREE.Color(0xffffff), 0.55);
-    layers.push(createLayer(Math.round(count * 0.62), far, 0.23, 0.63, -31, 12, 1.5, 3.4));
+    const crown = CONFIG.colors.crown;
+    layers.push(createLayer(Math.round(count * (crown ? 0.77 : 0.62)), far,
+        crown ? 0.32 : 0.23, crown ? 0.75 : 0.63, -31, 12, 1.5, 3.4));
     if (CONFIG.activeQuality !== 'low') {
-        const crown = CONFIG.colors.crown;
-        layers.push(createLayer(Math.round(count * (crown ? 0.085 : 0.13)), tint,
-            crown ? 0.47 : 0.43, (crown ? 0.74 : 0.63) * glowStrength(), 7, 20, 3.7, 6));
+        layers.push(createLayer(Math.round(count * (crown ? 0.17 : 0.13)), tint,
+            crown ? 0.67 : 0.43, (crown ? 0.86 : 0.63) * glowStrength(), 7, 20, 3.7, 6));
     }
 }
 

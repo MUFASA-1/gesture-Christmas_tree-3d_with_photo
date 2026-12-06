@@ -15,6 +15,7 @@ let lightRoute;
 let foliage;
 let groundLights;
 let hangingOrnaments;
+let scatterStars;
 let dust;
 const white = new THREE.Color(0xffffff);
 const twinkleTime = { value: 0 };
@@ -83,6 +84,8 @@ export function createTree() {
         mainGroup.add(groundLights);
         hangingOrnaments = createOrnaments();
         mainGroup.add(hangingOrnaments);
+        scatterStars = createScatterStars();
+        scene.add(scatterStars);
     }
 
     star = createStar();
@@ -311,17 +314,17 @@ function createLightRoute(color) {
 
 function createGroundLights() {
     const random = seededRandom(CONFIG.colors.crown.seed + 166);
-    const count = { low: 290, medium: 620, high: 830 }[CONFIG.activeQuality];
+    const count = { low: 290, medium: 920, high: 1260 }[CONFIG.activeQuality];
     const positions = [];
     const colors = [];
     const tint = new THREE.Color();
     for (let i = 0; i < count; i++) {
         const ring = Math.floor(random() * 6);
         const a = random() * turn;
-        const radius = 4.4 + ring * 1.9 + (random() - 0.5) * (0.64 + ring * 0.14);
+        const radius = 3.1 + ring * 2.55 + (random() - 0.5) * (0.60 + ring * 0.14);
         positions.push(Math.cos(a) * radius, -CONFIG.particles.treeHeight / 2 - 0.96 + random() * 0.095,
             Math.sin(a) * radius);
-        tint.set(i % 6 === 0 ? 0xe3add1 : 0x9b69d2).multiplyScalar(0.26 + random() * 0.72);
+        tint.set(i % 6 === 0 ? 0xf9d3cb : 0xc38df5).multiplyScalar(0.35 + random() * 0.65);
         colors.push(tint.r, tint.g, tint.b);
     }
     const geometry = new THREE.BufferGeometry();
@@ -331,6 +334,67 @@ function createGroundLights() {
         size: 0.27, map: starlightTexture(), vertexColors: true, opacity: 0.60,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
+    return points;
+}
+
+function createScatterStars() {
+    const random = seededRandom(CONFIG.colors.crown.seed + 621);
+    const count = { low: 480, medium: 1450, high: 2400 }[CONFIG.activeQuality];
+    const positions = [];
+    const seeds = [];
+    for (let i = 0; i < count; i++) {
+        const x = (random() * 2 - 1);
+        const ribbon = random() < .51;
+        const y = ribbon ? Math.sin(x * 2.45) * 8.8 + (random() + random() - 1) * 7.3
+            : (random() - .5) * 33;
+        positions.push(x * (ribbon ? 16 : 27), y, (random() - .56) * 38);
+        seeds.push(random(), random());
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('seed', new THREE.Float32BufferAttribute(seeds, 2));
+    const material = new THREE.ShaderMaterial({
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+        uniforms: { clock: twinkleTime, visibility: { value: 0 }, pixelRatio: { value: 1 } },
+        vertexShader: `
+            attribute vec2 seed;
+            uniform float clock;
+            uniform float pixelRatio;
+            varying vec2 speck;
+            varying float sparkle;
+            void main() {
+                speck = seed;
+                vec3 p = position;
+                p.x += sin(clock * .30 + seed.x * 20.0 + p.y * .13) * .59;
+                p.y += cos(clock * .43 + seed.x * 12.0) * .38;
+                vec4 mv = modelViewMatrix * vec4(p, 1.0);
+                sparkle = .50 + .50 * pow(.5 + .5 * sin(clock * (1.4 + seed.y) + seed.x * 26.0), 2.0);
+                gl_PointSize = min(10.0, (1.9 + pow(seed.y, 6.0) * 4.8) * 42.0 / -mv.z) * pixelRatio;
+                gl_Position = projectionMatrix * mv;
+            }
+        `,
+        fragmentShader: `
+            uniform float visibility;
+            varying vec2 speck;
+            varying float sparkle;
+            void main() {
+                vec2 p = abs(gl_PointCoord - .5) * 2.0;
+                float r = length(p);
+                float core = 1.0 - smoothstep(.12, .42, r);
+                float haze = pow(max(0.0, 1.0 - r), 2.1) * .48;
+                float cross = step(.925, speck.y) * (1.0 - smoothstep(.06, .22, min(p.x,p.y)))
+                    * (1.0 - smoothstep(.0, .94, max(p.x,p.y)));
+                vec3 tint = mix(vec3(.26, .12, .78), vec3(1.0, .41, .59), smoothstep(.05, .70, speck.x));
+                tint = mix(tint, vec3(1.0, .78, .53), step(.88, speck.x));
+                gl_FragColor = vec4(tint, max(core + haze, cross) * visibility * sparkle);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }
+        `,
+    });
+    const points = new THREE.Points(geometry, material);
+    points.frustumCulled = false;
+    points.visible = false;
     return points;
 }
 
@@ -376,6 +440,10 @@ export function updateStar(dt) {
         glow.material.opacity = 0.47 * (STATE.opening?.rootLight ?? 1);
         groundLights.material.opacity = 0.68 * (STATE.opening?.rootLight ?? 1);
         hangingOrnaments.userData.update(camera, mainGroup, reduceMotion.matches ? 0 : clock.elapsedTime);
+        const uniforms = scatterStars.material.uniforms;
+        uniforms.visibility.value = THREE.MathUtils.damp(uniforms.visibility.value, STATE.mode === 'TREE' ? 0 : .86, 2.5, dt);
+        uniforms.pixelRatio.value = renderer.getPixelRatio();
+        scatterStars.visible = uniforms.visibility.value > .015;
     }
     star.material.emissiveIntensity = CONFIG.colors.crown ? 0.25 : 0.6;
     const halo = star.children[0];
@@ -388,7 +456,7 @@ export function updateStar(dt) {
         const uniforms = lightRoute.material.uniforms;
         uniforms.observer.value.copy(camera.position);
         mainGroup.worldToLocal(uniforms.observer.value);
-        const opacity = STATE.mode === 'TREE' ? (STATE.opening?.reveal ?? 1) : 0;
+        const opacity = STATE.mode === 'TREE' ? (STATE.opening?.reveal ?? 1) : .29;
         uniforms.strength.value = THREE.MathUtils.damp(uniforms.strength.value, opacity, 5, dt);
         lightRoute.visible = uniforms.strength.value > 0.003;
         uniforms.pathReveal.value = STATE.opening?.light ?? 1;
