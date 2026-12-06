@@ -1,4 +1,4 @@
-/** 树身与星尘使用两批柔光圆点，顶星保留立体轮廓。 */
+/** 批量绘制亮芯星粒，顶星保留立体轮廓。 */
 import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
 import { scene, mainGroup, camera, clock } from './scene.js';
@@ -10,29 +10,59 @@ let ornaments;
 let dust;
 const starPosition = new THREE.Vector3();
 const white = new THREE.Color(0xffffff);
+const twinkleTime = { value: 0 };
+const frozenTime = { value: 0 };
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let starTexture;
+
+function starlightTexture() {
+    if (starTexture) return starTexture;
+    const texture = document.createElement('canvas');
+    texture.width = texture.height = 64;
+    const ctx = texture.getContext('2d');
+    const radial = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    radial.addColorStop(0, 'rgba(255,255,255,1)');
+    radial.addColorStop(0.28, 'rgba(255,255,255,1)');
+    radial.addColorStop(0.43, 'rgba(255,255,255,.88)');
+    radial.addColorStop(0.52, 'rgba(255,255,255,.13)');
+    radial.addColorStop(0.78, 'rgba(255,255,255,.035)');
+    radial.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = radial;
+    ctx.fillRect(0, 0, 64, 64);
+    starTexture = new THREE.CanvasTexture(texture);
+    return starTexture;
+}
 
 export function createTree() {
     const { colors } = CONFIG;
-    const evergreen = new THREE.Color(colors.deepGreen).lerp(new THREE.Color(colors.skyGlow), 0.32);
-    const gradient = colors.treeGradient
+    const base = new THREE.Color(colors.deepGreen).lerp(new THREE.Color(colors.skyGlow), 0.27);
+    const gold = new THREE.Color(colors.champagneGold);
+    const mid = colors.treeGradient
         ? colors.treeGradient.map((color) => new THREE.Color(color))
-        : [evergreen, evergreen.clone().lerp(new THREE.Color(colors.champagneGold), 0.19),
-            new THREE.Color(colors.champagneGold)];
-    const highlights = (colors.treeHighlights ?? [colors.accentRed, colors.champagneGold])
-        .map((color) => new THREE.Color(color));
+        : [base.clone().lerp(gold, 0.33), gold.clone().lerp(base, 0.24), gold];
+    const accentColor = new THREE.Color(colors.treeHighlights?.[0] ?? colors.accentRed).lerp(gold, 0.25);
+    const light = new THREE.Color(colors.treeHighlights?.[1] ?? colors.champagneGold).lerp(white, 0.68);
     const particles = [];
+    let flares = { low: 22, medium: 32, high: 45 }[CONFIG.activeQuality];
     for (let i = 0; i < CONFIG.particles.count; i++) {
         const holder = new THREE.Object3D();
-        const accent = Math.random();
-        holder.scale.setScalar(accent < 0.12 ? 0.82 + Math.random() * 0.4 : 0.31 + Math.random() * 0.47);
+        const shade = Math.random();
+        holder.scale.setScalar(shade > 0.9 ? 0.57 + Math.random() * 0.31 : 0.33 + Math.random() * 0.36);
         const particle = new Particle(holder, 'ORNAMENT');
         const level = particle.posTree.y / CONFIG.particles.treeHeight + 0.5;
-        const color = new THREE.Color();
-        if (accent < 0.17) color.copy(highlights[0]);
-        else if (accent < (colors.treeGradient ? 0.37 : 0.48)) color.copy(highlights[1]);
-        else if (level < 0.5) color.copy(gradient[0]).lerp(gradient[1], level * 2);
-        else color.copy(gradient[1]).lerp(gradient[2], level * 2 - 1);
-        particle.color = color.lerp(white, accent < 0.48 ? 0.23 : 0.11);
+        const band = Math.min(1, Math.floor(level * 2));
+        const color = mid[band].clone().lerp(mid[band + 1], level * 2 - band);
+        if (shade < 0.34) color.lerp(base, 0.61).multiplyScalar(0.73);
+        else if (shade > 0.9) color.lerp(light, 0.81);
+        else if (shade > 0.81) color.lerp(accentColor, 0.62);
+        else color.lerp(light, 0.15);
+        particle.flare = flares > 0 && level > 0.66 && shade > 0.76;
+        if (particle.flare) {
+            flares--;
+            color.copy(light);
+            particle.baseScale *= 2.1;
+        }
+        particle.color = color;
         particles.push(particle);
     }
     ornaments = makePoints(particles, 0.92);
@@ -84,6 +114,7 @@ export function updateStar(dt) {
     const halo = star.children[0];
     if (halo) halo.material.opacity = (0.27 + 0.07 * Math.sin(clock.elapsedTime * 1.6)) * glowStrength();
 
+    if (!reduceMotion.matches) twinkleTime.value = clock.elapsedTime;
     refreshPoints(ornaments);
     const dustOpacity = STATE.mode === 'TREE' ? 0 : 0.51;
     dust.material.opacity = THREE.MathUtils.damp(dust.material.opacity, dustOpacity, 3, dt);
@@ -96,9 +127,11 @@ function makePoints(particles, opacity, settled = false) {
     const positions = new THREE.Float32BufferAttribute(new Float32Array(particles.length * 3), 3);
     const scales = new THREE.Float32BufferAttribute(new Float32Array(particles.length), 1);
     const colors = new THREE.Float32BufferAttribute(new Float32Array(particles.length * 3), 3);
+    const variation = new THREE.Float32BufferAttribute(new Float32Array(particles.length * 2), 2);
     particles.forEach((particle, index) => {
         const { r, g, b } = particle.color;
         colors.setXYZ(index, r, g, b);
+        variation.setXY(index, particle.phase, particle.flare ? 1 : 0);
         if (!settled) return;
         const { x, y, z } = particle.posTree;
         positions.setXYZ(index, x, y, z);
@@ -107,20 +140,37 @@ function makePoints(particles, opacity, settled = false) {
     geometry.setAttribute('position', settled ? positions : positions.setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('particleSize', settled ? scales : scales.setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('color', colors);
+    geometry.setAttribute('particleVariation', variation);
     const material = new THREE.PointsMaterial({
-        size: 1.26, map: glowTexture(), opacity, vertexColors: true,
-        transparent: true, depthWrite: false, toneMapped: false,
+        size: 1.02, map: starlightTexture(), opacity, vertexColors: true,
+        transparent: true, depthWrite: false, toneMapped: false, fog: Boolean(particles[0]?.isDust),
         // 正常混合让浅色背景上的同色辉光也保留细节。
         blending: THREE.NormalBlending,
     });
     material.onBeforeCompile = (shader) => {
+        shader.uniforms.twinkleTime = settled ? frozenTime : twinkleTime;
+        const varyings = 'varying float vFlare; varying float vSparkle; varying float vParticleSize;';
         shader.vertexShader = shader.vertexShader
-            .replace('void main() {', 'attribute float particleSize; varying float vParticleSize; void main() {')
-            .replace('gl_PointSize = size;', 'vParticleSize = particleSize; gl_PointSize = size * particleSize;');
+            .replace('void main() {', `${varyings}
+                attribute float particleSize; attribute vec2 particleVariation; uniform float twinkleTime;
+                void main() {`)
+            .replace('gl_PointSize = size;', `
+                vParticleSize = particleSize;
+                vFlare = particleVariation.y;
+                float phase = particleVariation.x;
+                float pulse = 0.5 + 0.5 * sin(twinkleTime * (1.55 + 0.16 * phase) + phase);
+                vSparkle = mix(0.80 + 0.20 * pulse, 0.38 + 0.62 * pow(pulse, 3.0), vFlare);
+                gl_PointSize = size * particleSize;`);
         shader.fragmentShader = shader.fragmentShader
-            .replace('void main() {', 'varying float vParticleSize; void main() {')
+            .replace('void main() {', varyings + 'void main() {')
             .replace('#include <map_particle_fragment>', `#include <map_particle_fragment>
-                diffuseColor.a = sqrt(diffuseColor.a) * smoothstep(0.0, 0.09, vParticleSize);`);
+                if (vFlare > 0.5) {
+                    vec2 d = abs(gl_PointCoord - 0.5) * 2.0;
+                    float rays = (1.0 - smoothstep(0.04, 0.21, min(d.x, d.y)))
+                        * (1.0 - smoothstep(0.15, 0.97, max(d.x, d.y)));
+                    diffuseColor.a = max(diffuseColor.a * 0.8, rays * 0.86);
+                }
+                diffuseColor.a *= vSparkle * smoothstep(0.0, 0.09, vParticleSize);`);
     };
     const points = new THREE.Points(geometry, material);
     points.frustumCulled = false;
@@ -131,7 +181,8 @@ function makePoints(particles, opacity, settled = false) {
 function refreshPoints(points) {
     const { position, particleSize } = points.geometry.attributes;
     const particles = points.userData.particles;
-    for (let i = 0; i < particles.length; i++) {
+    const count = Math.min(points.geometry.drawRange.count, particles.length);
+    for (let i = 0; i < count; i++) {
         const { mesh } = particles[i];
         position.setXYZ(i, mesh.position.x, mesh.position.y, mesh.position.z);
         particleSize.setX(i, mesh.scale.x);

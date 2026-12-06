@@ -16,19 +16,15 @@ export const CONFIG = {
 
     /** 按设备能力分配粒子预算和像素倍率。 */
     quality: {
-        high:   { count: 2600, dustCount: 3600, snowCount: 1200, pixelRatio: 2 },
-        medium: { count: 2000, dustCount: 2600, snowCount: 900,  pixelRatio: 1.5 },
-        low:    { count: 1400, dustCount: 1600, snowCount: 600,  pixelRatio: 1.5 },
+        high:   { count: 3300, dustCount: 3300, snowCount: 1200 },
+        medium: { count: 2460, dustCount: 2350, snowCount: 900 },
+        low:    { count: 1720, dustCount: 1500, snowCount: 600 },
     },
 
     particles: {
         // count / dustCount / snowCount 由 applyQuality() 在启动时按设备填入
         treeHeight: 24,
         treeRadius: 8,
-    },
-
-    render: {
-        // pixelRatio 同样由 applyQuality() 填入
     },
 
     camera: {
@@ -112,9 +108,8 @@ export function applyQuality() {
     const valid = forced !== null && Object.prototype.hasOwnProperty.call(CONFIG.quality, forced);
     const tier = valid ? forced : detectTier();
 
-    const { count, dustCount, snowCount, pixelRatio } = CONFIG.quality[tier];
+    const { count, dustCount, snowCount } = CONFIG.quality[tier];
     Object.assign(CONFIG.particles, { count, dustCount, snowCount });
-    Object.assign(CONFIG.render, { pixelRatio });
     CONFIG.activeQuality = tier;
 
     return tier;

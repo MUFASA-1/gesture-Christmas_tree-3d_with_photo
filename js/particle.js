@@ -37,7 +37,7 @@ export class Particle {
         const { treeHeight, treeRadius } = CONFIG.particles;
         const level = Math.pow(Math.random(), 0.8);
         const spiral = level * 50 * Math.PI + Math.random() * Math.PI;
-        const r = Math.max(treeRadius * (1 - level), 0.5) * (0.8 + Math.random() * 0.4);
+        const r = Math.max(treeRadius * (1 - level), 0.5) * (0.78 + Math.random() * 0.26);
         this.posTree.set(Math.cos(spiral) * r, (level - 0.5) * treeHeight, Math.sin(spiral) * r);
     }
 

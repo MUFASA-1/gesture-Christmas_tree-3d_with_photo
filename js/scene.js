@@ -31,8 +31,8 @@ export function initScene() {
 
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setClearColor(CONFIG.colors.bg, 0);
+    renderer.setPixelRatio(renderPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.render.pixelRatio));
     renderer.toneMapping = THREE.ReinhardToneMapping;
     renderer.toneMappingExposure = 2.2;
     container.appendChild(renderer.domElement);
@@ -101,8 +101,13 @@ function setupControls() {
     controls.update();
 }
 
+function renderPixelRatio() {
+    return Math.min(devicePixelRatio || 1, 2);
+}
+
 function onResize() {
     updateGreetingFraming();
+    if (renderer.getPixelRatio() !== renderPixelRatio()) renderer.setPixelRatio(renderPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
