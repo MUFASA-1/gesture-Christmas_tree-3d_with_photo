@@ -12,7 +12,7 @@ export function loseHand(hand, pose) {
 }
 
 export function trackHand(hand, pose, points, settings, category, fallback, now, onPose) {
-    if (!points || ![0, 4, 6, 8, 9, 10, 12, 14, 16, 18, 20].every((index) => {
+    if (!points || ![0, 3, 4, 6, 8, 9, 10, 12, 14, 16, 18, 20].every((index) => {
         const point = points[index];
         return Number.isFinite(point?.x) && Number.isFinite(point.y)
             && (!point.visibility || point.visibility >= 0.5);
@@ -39,31 +39,36 @@ export function trackHand(hand, pose, points, settings, category, fallback, now,
         if (tipDistance > jointDistance) extended++;
     }
 
+    const confident = category?.score >= 0.7;
     let action = null;
-    if (bent === 4 && (fallback || (category?.categoryName === 'Closed_Fist' && category.score >= 0.7))) {
+    if (bent === 4 && (fallback || (confident && category.categoryName === 'Closed_Fist'))) {
         action = 'fist';
-    } else if (fallback ? extended === 4 : category?.categoryName === 'Open_Palm' && category.score >= 0.7) {
+    } else if (extended === 4 && (fallback || (confident && category.categoryName === 'Open_Palm'))) {
         action = 'open';
     }
 
-    if (action !== pose.candidate || now - pose.lastSeen > 150) {
-        pose.candidate = action;
+    // 区分有双指接触的捏合与只收食指的动作。
+    const pinchDistance = distance(points[4], tip);
+    const pinching = !action && bent < 4 && pinchDistance / size < settings.pinchRatio
+        && pinchDistance < distance(points[4], points[6])
+        && pinchDistance < distance(points[3], tip);
+    const neutral = bent !== 4 && extended !== 4 && !pinching;
+    const candidate = pose.active ? (neutral ? 'release' : null) : action;
+    if (candidate !== pose.candidate || now - pose.lastSeen > 150) {
+        pose.candidate = candidate;
         pose.since = now;
     }
     pose.lastSeen = now;
     const held = now - pose.since;
-    pose.progress = action && action !== pose.active ? Math.min(1, held / HOLD_MS) : 0;
+    pose.progress = action && !pose.active ? Math.min(1, held / HOLD_MS) : 0;
     if (pose.progress === 1) {
         pose.active = action;
         pose.progress = 0;
         onPose(action);
-    } else if (!action && held >= RELEASE_MS) {
+    } else if (candidate === 'release' && held >= RELEASE_MS) {
         pose.active = null;
     }
 
-    // 捏合仍用于确认照片，拇指必须靠近食指尖且比食指第二关节更靠近指尖。
-    const pinching = !action && bent < 4 && distance(points[4], tip) / size < settings.pinchRatio
-        && distance(points[4], tip) < distance(points[4], points[6]);
     pose.pinchFrames = pinching ? Math.min(3, pose.pinchFrames + 1) : 0;
     if (pose.pinchFrames === 3 && !pose.pinching) onPose('pinch');
     if (!pinching || pose.pinchFrames === 3) pose.pinching = pinching;
