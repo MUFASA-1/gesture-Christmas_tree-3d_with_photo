@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STATE } from './config.js';
+import { CONFIG, STATE } from './config.js';
 import { greeting } from './greeting.js';
 import { greetingFontsReady } from './greeting-layout.js';
 import { getFirstPhoto } from './photos.js';
@@ -50,6 +50,7 @@ function revealCard() {
     document.body.classList.remove('opening-wait');
     if (revealed) return;
     revealed = true;
+    if (CONFIG.colors.crown) return;
     if (photosReady) showCard();
     else pendingCard = true;
 }

@@ -504,6 +504,19 @@ body:is([data-style="pink"], [data-style="ice"]) #greeting {
     outline: 1px solid rgba(0, 0, 0, .10);
 }
 
+body[data-style='purple'] :is(#photo-view, #card-photo) {
+    padding: clamp(7px, 1.05vw, 12px);
+    border-color: rgba(237, 214, 172, .38);
+    border-radius: 19px;
+    background: #241932;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, .50), 0 0 18px rgba(174, 116, 232, .10);
+}
+
+body[data-style='purple'] :is(#photo-view, #card-photo) img {
+    border-radius: 11px;
+    outline-color: rgba(235, 210, 255, .18);
+}
+
 :is(#photo-view, #card-photo).photo-leaving { pointer-events: none; }
 
 .photo-sparks {

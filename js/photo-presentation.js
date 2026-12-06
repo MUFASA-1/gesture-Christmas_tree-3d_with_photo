@@ -13,9 +13,8 @@ function transformFrom(frame, origin) {
     const css = getComputedStyle(frame);
     const x = origin.left + origin.width / 2 - parseFloat(css.left);
     const y = origin.top + origin.height / 2 - parseFloat(css.top);
-    const sx = Math.max(0.06, origin.width / frame.offsetWidth);
-    const sy = Math.max(0.06, origin.height / frame.offsetHeight);
-    return `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${sx}, ${sy})`;
+    const scale = Math.max(0.06, Math.min(origin.width / frame.offsetWidth, origin.height / frame.offsetHeight));
+    return `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${scale})`;
 }
 
 export function presentPhoto(frame, image, onLayout, transition = null) {
@@ -33,17 +32,25 @@ export function presentPhoto(frame, image, onLayout, transition = null) {
 
     const landed = () => {
         if (frame.hidden || frame.inert) return;
-        burstAround(frame.getBoundingClientRect(), color);
+        if (!CONFIG.colors.crown) burstAround(frame.getBoundingClientRect(), color);
         frame.dispatchEvent(new Event('photo-landed', { bubbles: true }));
     };
     if (reduceMotion.matches) {
         landed();
         return;
     }
-    const animation = frame.animate([
-        { opacity: transition?.start ? 0.88 : 0, transform: transformFrom(frame, transition?.start) },
-        { opacity: 1, transform: rest },
-    ], { duration: 800, easing: 'cubic-bezier(.2,.75,.3,1)' });
+    const start = transformFrom(frame, transition?.start);
+    const initial = { opacity: transition?.start ? 0.88 : 0, transform: start };
+    const frames = CONFIG.colors.crown
+        ? [
+            { opacity: 0.18, transform: start },
+            { opacity: 0.58, offset: 0.28 },
+            { opacity: 1, transform: rest },
+        ]
+        : [initial, { opacity: 1, transform: rest }];
+    const animation = frame.animate(frames, {
+        duration: CONFIG.colors.crown ? 560 : 800, easing: 'cubic-bezier(.2,.75,.3,1)',
+    });
     animations.set(frame, animation);
     animation.finished.then(() => {
         if (animations.get(frame) === animation) landed();
@@ -71,7 +78,7 @@ export function dismissPhoto(frame) {
     const destination = transitions.get(frame)?.end();
     const animation = frame.animate([
         from, { opacity: 0, transform: transformFrom(frame, destination) },
-    ], { duration: 800, easing: 'ease-in', fill: 'forwards' });
+    ], { duration: CONFIG.colors.crown ? 480 : 800, easing: 'ease-in', fill: 'forwards' });
     animations.set(frame, animation);
     animation.finished.then(() => {
         if (animations.get(frame) !== animation) return;

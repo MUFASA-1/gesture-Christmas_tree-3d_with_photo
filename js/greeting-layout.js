@@ -33,6 +33,16 @@ export function contentLayout(withPhoto) {
     const bottom = height * (withPhoto ? 0.90 : CONFIG.colors.crown && portrait ? 0.905 : 0.92);
     const areaHeight = Math.max(20, bottom - top);
     const centerY = top + areaHeight / 2;
+    if (CONFIG.colors.crown) {
+        const treeCenterX = width * (withPhoto && !portrait ? 0.385 : 0.5);
+        const treeWidth = width * (withPhoto && !portrait ? 0.58 : 0.94);
+        const photoCenterX = width * (portrait ? 0.73 : 0.715);
+        const photoCenterY = portrait ? top + areaHeight * 0.69 : centerY;
+        const photoWidth = Math.min(width * (portrait ? 0.43 : 0.26), height * 0.38);
+        const photoHeight = areaHeight * (portrait ? 0.46 : 0.72);
+        return { centerY, treeCenterX, areaHeight, treeWidth, photoWidth, photoHeight, photoCenterX, photoCenterY };
+    }
+
     const treeCenterX = width * (withPhoto ? (portrait ? 0.28 : 0.255) : 0.5);
     const photoWidth = width * (portrait ? 0.36 : 0.41) - 8;
     const treeWidth = width * (withPhoto ? (portrait ? 0.53 : 0.48) : 0.94);
@@ -41,6 +51,6 @@ export function contentLayout(withPhoto) {
 }
 
 export function fitCardPhoto(layout, width, height) {
-    const scale = Math.min(layout.photoWidth / width, Math.max(12, layout.areaHeight - 8) / height);
+    const scale = Math.min(layout.photoWidth / width, Math.max(12, layout.photoHeight ?? layout.areaHeight - 8) / height);
     return { width: width * scale, height: height * scale };
 }

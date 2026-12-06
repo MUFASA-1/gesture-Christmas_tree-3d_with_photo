@@ -179,7 +179,7 @@ function updateGreetingFraming(animate = false) {
     if (activePhoto) {
         const photo = activePhoto;
         photo.style.setProperty('--card-center-x', layout.photoCenterX + 'px');
-        photo.style.setProperty('--card-center-y', layout.centerY + 'px');
+        photo.style.setProperty('--card-center-y', (layout.photoCenterY ?? layout.centerY) + 'px');
         const image = photo.firstElementChild;
         const size = fitCardPhoto(layout, Number(image.getAttribute('width')), Number(image.getAttribute('height')));
         photo.style.setProperty('--card-photo-width', size.width + 'px');
