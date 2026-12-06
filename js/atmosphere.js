@@ -98,7 +98,7 @@ function paintRibbon(canvas, band, palette) {
         const x = col / (canvas.width - 1);
         const phase = band * 2.2;
         const bottom = 0.68 + Math.sin(x * Math.PI * 2 + phase) * 0.17
-            + Math.sin(x * Math.PI * 4 + 0.7 + phase) * 0.048;
+            + Math.sin(x * Math.PI * 4 + 0.7 + phase) * (CONFIG.colors.crown ? 0.09 : 0.048);
         const rays = 0.77 + Math.sin(x * 105 + Math.sin(x * 22) * 3) * 0.13 + Math.sin(x * 219) * 0.06;
         const clearCenter = CONFIG.colors.crown ? 1 - 0.83 * Math.exp(-(((x - 0.50) / 0.17) ** 2)) : 1;
         const edge = Math.sin(x * Math.PI) ** 0.75 * clearCenter;
@@ -124,10 +124,11 @@ function skyColor(base, tint, amount) {
 
 function ridgeColor(index) {
     const { bg, snowTint } = CONFIG.colors;
+    const subdued = CONFIG.colors.crown;
     return {
-        top: skyColor(bg, snowTint, [0.22, 0.12, 0.06][index]),
+        top: skyColor(bg, snowTint, (subdued ? [0.15, 0.09, 0.045] : [0.22, 0.12, 0.06])[index]),
         bottom: skyColor(bg, 0x050814, [0.15, 0.52, 0.88][index]),
-        edge: skyColor(bg, snowTint, [0.23, 0.16, 0.10][index]),
+        edge: skyColor(bg, snowTint, (subdued ? [0.15, 0.09, 0.05] : [0.23, 0.16, 0.10])[index]),
     };
 }
 

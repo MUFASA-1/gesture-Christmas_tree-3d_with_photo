@@ -4,7 +4,7 @@ import { CARD_SIZE, createPhotoCard, setPhotoCardOpacity } from './photo-frame.j
 import { camera } from './scene.js';
 import { burstAround } from './photo-presentation.js';
 
-const cardSize = 2.72;
+const cardSize = CONFIG.colors.crown ? 2.22 : 2.72;
 const mounts = CONFIG.colors.crown?.photoAnchors ?? [[-7.9, 1.2, 5.5], [7.8, 1.8, 4.6], [8.1, -7.2, 5.8]];
 const tint = '#' + CONFIG.colors.champagneGold.toString(16).padStart(6, '0');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');

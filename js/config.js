@@ -83,9 +83,9 @@ const STYLE_PRESETS = {
         treeGradient: [0x7042a8, 0x9161c8, 0xc393e3], treeHighlights: [0xf3aacb, 0xf6f0e4],
         crown: {
             seed: 71293,
-            core: 0x492773,
-            route: 0xf6d6ef,
-            photoAnchors: [[-5.8, 1.1, 5.8], [4.8, 3.8, 5.3], [6.7, -7.15, 6.0]],
+            core: 0x532773,
+            route: 0xffc88b,
+            photoAnchors: [[-4.4, 1.25, 5.9], [3.0, 4.2, 5.6], [5.2, -6.05, 7.6]],
         },
     },
     ice:   {

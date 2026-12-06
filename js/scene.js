@@ -158,8 +158,8 @@ function updateGreetingFraming(animate = false) {
     const height = innerHeight;
     const layout = contentLayout(Boolean(activePhoto));
     const visibleHeight = 2 * CONFIG.camera.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const worldHeight = CONFIG.particles.treeHeight + 5.5;
-    const worldWidth = CONFIG.particles.treeRadius * 2 + 7.5;
+    const worldHeight = CONFIG.particles.treeHeight + (CONFIG.colors.crown ? 4.3 : 5.5);
+    const worldWidth = CONFIG.particles.treeRadius * 2 + (CONFIG.colors.crown ? 6.5 : 7.5);
     const next = {
         x: layout.treeCenterX,
         y: layout.centerY,

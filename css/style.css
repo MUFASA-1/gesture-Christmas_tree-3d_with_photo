@@ -706,6 +706,17 @@ body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-r
 
 .controls-idle #touch-fallback { bottom: 19px; }
 
+body[data-style="purple"] #ui-layer { padding-top: clamp(12px, 2.7vh, 23px); }
+body[data-style="purple"] .greeting-rule { width: .83em; opacity: .56; }
+body[data-style="purple"] #greeting-message { font-size: clamp(18px, 0.46em, 32px); }
+body[data-style="purple"] #greeting-to { font-size: clamp(14px, 0.31em, 22px); }
+body[data-style="purple"] #touch-fallback {
+    inset: 47px 12px auto auto;
+    background: #161222c9;
+    transition: opacity .25s ease, visibility .25s;
+}
+body[data-style="purple"].controls-idle #touch-fallback { opacity: 0; visibility: hidden; }
+
 @media (prefers-reduced-motion: reduce) {
     :is(.controls-wrapper, .music-controls, #webcam-wrapper, #music-credit) {
         transition: none !important;
@@ -726,4 +737,16 @@ body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-r
     font-variant-numeric: tabular-nums;
     letter-spacing: .025em;
     white-space: nowrap;
+}
+
+body[data-style="purple"] #greeting #christmas-countdown {
+    position: absolute;
+    top: 9px;
+    right: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #d1bbd5;
+    font-size: clamp(9px, 1.5vw, 11px);
 }

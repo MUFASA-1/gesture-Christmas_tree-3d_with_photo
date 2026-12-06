@@ -11,6 +11,7 @@ let star;
 let gifts;
 let ornaments;
 let lightRoute;
+let foliage;
 let dust;
 const white = new THREE.Color(0xffffff);
 const twinkleTime = { value: 0 };
@@ -69,6 +70,9 @@ export function createTree() {
     mainGroup.add(ornaments);
     particleSystem.push(...particles);
     if (colors.crown) {
+        foliage = createFoliage(colors.crown);
+        foliage.renderOrder = -1;
+        mainGroup.add(foliage);
         lightRoute = createLightRoute(colors.crown.route);
         mainGroup.add(lightRoute);
     }
@@ -81,14 +85,87 @@ export function createTree() {
         color: 0xffc978, map: glowTexture(), opacity: 0.3,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     }));
-    halo.scale.setScalar(4.8);
-    halo.position.z = 0.22;
+    halo.scale.setScalar(colors.crown ? 7.4 : 4.8);
+    halo.position.z = colors.crown ? 0.85 : 0.22;
     star.add(halo);
 }
 
 const branchLevels = [0.08, 0.19, 0.31, 0.43, 0.55, 0.68, 0.79, 0.89];
-const branchEnds = [8.0, 7.2, 6.25, 5.5, 4.55, 3.5, 2.65, 1.72];
+const branchEnds = [10.6, 9.8, 8.7, 7.6, 6.45, 5.15, 3.86, 2.42];
 const turn = Math.PI * 2;
+
+function createFoliage(palette) {
+    const { treeHeight } = CONFIG.particles;
+    const rings = [[0, 1.1]];
+    branchLevels.forEach((level, index) => {
+        const width = branchEnds[index];
+        rings.push([level - 0.065, width * 0.68], [level - 0.025, width * 0.95],
+            [level + 0.014, width * 0.83], [level + 0.063, width * 0.70]);
+    });
+    rings.push([1, 0.06]);
+    rings.sort((a, b) => a[0] - b[0]);
+    const sides = 96;
+    const positions = [];
+    const triangles = [];
+    rings.forEach(([level, width], ring) => {
+        for (let i = 0; i < sides; i++) {
+            const angle = i / sides * turn;
+            const phase = level * 11;
+            const bough = 0.88 + 0.084 * Math.cos(angle * 7 + phase)
+                + 0.043 * Math.sin(angle * 13 - phase) + 0.040 * Math.sin(angle * 29 + phase);
+            const r = width * bough;
+            const droop = 0.28 * Math.sin(angle * 7 + phase) + 0.21 * Math.sin(angle * 19 - phase);
+            const y = (level - 0.5) * treeHeight + droop * Math.sin(level * Math.PI);
+            positions.push(r * Math.cos(angle), y, r * Math.sin(angle));
+            if (ring === 0) continue;
+            const a = (ring - 1) * sides + i;
+            const b = (ring - 1) * sides + (i + 1) % sides;
+            triangles.push(a, a + sides, b, b, a + sides, b + sides);
+        }
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(triangles);
+    geometry.computeVertexNormals();
+    const material = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: {
+            coverage: { value: 0 },
+            shadow: { value: new THREE.Color(palette.core) },
+            needles: { value: new THREE.Color(0x6f436f) },
+        },
+        vertexShader: `
+            varying vec3 surface;
+            varying vec3 direction;
+            void main() {
+                surface = position;
+                direction = normalize(normalMatrix * normal);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform float coverage;
+            uniform vec3 shadow;
+            uniform vec3 needles;
+            varying vec3 surface;
+            varying vec3 direction;
+            void main() {
+                vec3 n = normalize(direction);
+                float lit = max(0.0, dot(n, normalize(vec3(-0.6, 0.85, 0.63))));
+                float grain = fract(sin(dot(floor(surface * vec3(12.0, 33.0, 14.0)), vec3(41.37, 57.71, 113.19))) * 43758.54);
+                float angle = atan(surface.z, surface.x);
+                float needlesMask = sin(surface.y * 37.0 + sin(angle * 67.0) * 4.0 + length(surface.xz) * 14.0);
+                float detail = mix(grain, needlesMask * 0.5 + 0.5, 0.5);
+                vec3 tint = mix(shadow, needles, lit * (0.44 + detail * 0.44));
+                tint *= 0.30 + lit * 0.33 + detail * 0.33;
+                gl_FragColor = vec4(tint, coverage * smoothstep(0.0, 0.43, n.z));
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }
+        `,
+    });
+    return new THREE.Mesh(geometry, material);
+}
 
 function makeCrownParticles(palette, gradient, pink, cream) {
     const { count, treeHeight, treeRadius } = CONFIG.particles;
@@ -112,7 +189,7 @@ function makeCrownParticles(palette, gradient, pink, cream) {
 
         if (role === 'core') {
             level = random() ** 1.42;
-            radius = Math.max(0.17, treeRadius * (1 - level) ** 0.96) * (0.16 + Math.sqrt(random()) * 0.61);
+            radius = Math.max(0.17, treeRadius * 1.24 * (1 - level) ** 0.96) * (0.16 + Math.sqrt(random()) * 0.72);
             angle = random() * turn;
         } else {
             const layer = Math.min(branchLevels.length - 1, Math.floor(random() ** 1.40 * branchLevels.length));
@@ -138,9 +215,9 @@ function makeCrownParticles(palette, gradient, pink, cream) {
             holder.scale.setScalar(0.43 + random() * 0.34);
             color.lerp(core, 0.40 * (1 - facing)).lerp(cream, 0.13 + facing * 0.27);
         } else {
-            flare = random() < 0.07 && facing > 0.60;
-            holder.scale.setScalar((0.42 + random() * 0.27) * (flare ? 1.35 : 1));
-            color.lerp(random() < 0.50 ? pink : cream, 0.34 + facing * 0.53);
+            flare = random() < 0.15 && facing > 0.55;
+            holder.scale.setScalar((0.52 + random() * 0.32) * (flare ? 1.55 : 1));
+            color.lerp(random() < 0.68 ? pink : cream, 0.29 + facing * 0.58);
         }
 
         const position = new THREE.Vector3(Math.cos(angle) * radius,
@@ -158,7 +235,7 @@ function createLightRoute(color) {
     const positions = Array.from({ length: 76 }, (_, index) => {
         const t = index / 75;
         const angle = 0.38 + t * turn * 2.72;
-        const radius = treeRadius * (1 - t * 0.88) + 0.19 + 0.28 * Math.sin(t * 5 * Math.PI);
+        const radius = treeRadius * 1.30 * (1 - t * 0.92) + 0.26 * Math.sin(t * 5 * Math.PI);
         return new THREE.Vector3(Math.cos(angle) * radius, (t - 0.48) * treeHeight * 0.94, Math.sin(angle) * radius);
     });
     const curve = new THREE.CatmullRomCurve3(positions);
@@ -190,9 +267,10 @@ function createLightRoute(color) {
                 vec2 view = normalize(observer.xz - localPoint.xz);
                 float facing = dot(radial, view);
                 float exposed = smoothstep(0.12, 0.82, facing);
-                float sections = mix(0.46, 1.0, smoothstep(-0.20, 0.84, sin(path * 21.0 + 0.38)));
+                float sections = smoothstep(0.15, 0.86, sin(path * 26.0 + 0.38));
+                float lights = 1.0 - smoothstep(0.13, 0.39, abs(fract(path * 93.0) - 0.5));
                 float ends = smoothstep(0.14, 0.21, path) * (1.0 - smoothstep(0.84, 0.97, path));
-                gl_FragColor = vec4(tint, exposed * sections * ends * strength * 0.88);
+                gl_FragColor = vec4(tint, exposed * sections * lights * ends * strength * 0.76);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
             }
@@ -236,9 +314,10 @@ export function updateStar(dt) {
     star.scale.setScalar(reveal);
     star.lookAt(camera.position);
     gifts.scale.setScalar(STATE.opening ? THREE.MathUtils.smoothstep(STATE.opening.gather, 0.6, 1) : 1);
-    star.material.emissiveIntensity = 0.6;
+    star.material.emissiveIntensity = CONFIG.colors.crown ? 0.25 : 0.6;
     const halo = star.children[0];
-    halo.material.opacity = reduceMotion.matches ? 0.30 : 0.31 + 0.03 * Math.sin(clock.elapsedTime * 1.6);
+    const haloOpacity = CONFIG.colors.crown ? 0.59 : 0.30;
+    halo.material.opacity = haloOpacity + (reduceMotion.matches ? 0 : 0.03 * Math.sin(clock.elapsedTime * 1.6));
 
     if (!reduceMotion.matches) twinkleTime.value = clock.elapsedTime;
     refreshPoints(ornaments);
@@ -249,6 +328,11 @@ export function updateStar(dt) {
         const opacity = STATE.mode === 'TREE' ? (STATE.opening?.reveal ?? 1) : 0;
         uniforms.strength.value = THREE.MathUtils.damp(uniforms.strength.value, opacity, 5, dt);
         lightRoute.visible = uniforms.strength.value > 0.003;
+        const coverage = foliage.material.uniforms.coverage;
+        const target = STATE.mode === 'TREE'
+            ? THREE.MathUtils.smoothstep(STATE.opening?.gather ?? 1, 0.45, 1) * 0.96 : 0;
+        coverage.value = reduceMotion.matches ? target : THREE.MathUtils.damp(coverage.value, target, 4.5, dt);
+        foliage.visible = coverage.value > 0.003;
     }
     const dustOpacity = STATE.mode === 'TREE' ? 0 : 0.51;
     dust.material.opacity = THREE.MathUtils.damp(dust.material.opacity, dustOpacity, 3, dt);
@@ -322,6 +406,7 @@ function refreshPoints(points) {
 }
 
 function createStar() {
+    if (CONFIG.colors.crown) return createFacetedStar();
     const shape = new THREE.Shape();
     const points = 5;
     const outerRadius = 1.5;
@@ -354,5 +439,35 @@ function createStar() {
 
     const star = new THREE.Mesh(geometry, material);
     star.position.set(0, CONFIG.particles.treeHeight / 2 + 1.2, 0);
+    return star;
+}
+
+function createFacetedStar() {
+    const points = Array.from({ length: 10 }, (_, i) => {
+        const angle = Math.PI / 2 + i * Math.PI / 5;
+        const radius = i % 2 ? 0.73 : 1.54;
+        return new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
+    });
+    const colors = [0xffbf63, 0xa65823, 0xffde9d, 0xbc7132, 0xffc984,
+        0x9a4f28, 0xf4ab54, 0xffe2a2, 0xb46125, 0xffcc7a];
+    const positions = [];
+    const tints = [];
+    for (const depth of [0.68, -0.55]) {
+        points.forEach((point, i) => {
+            const color = new THREE.Color(colors[i]);
+            const next = points[(i + 1) % points.length];
+            positions.push(0, 0, depth, ...(depth > 0 ? point : next), ...(depth > 0 ? next : point));
+            for (let corner = 0; corner < 3; corner++) tints.push(color.r, color.g, color.b);
+        });
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3));
+    geometry.computeVertexNormals();
+    const star = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+        vertexColors: true, emissive: 0x9d4510, emissiveIntensity: 0.25,
+        metalness: 0.43, roughness: 0.36, envMapIntensity: 0.45, fog: false,
+    }));
+    star.position.y = CONFIG.particles.treeHeight / 2 + 0.85;
     return star;
 }
