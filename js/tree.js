@@ -6,6 +6,7 @@ import { Particle, particleSystem } from './particle.js';
 import { glowTexture, glowStrength } from './utils.js';
 
 import { createGifts } from './gifts.js';
+import { clonePhotoForExport } from './floating-photos.js';
 
 let star;
 let gifts;
@@ -256,7 +257,7 @@ export function createCardTree() {
     cardScene.add(cardPoints);
     for (const particle of particleSystem) {
         if (particle.type !== 'PHOTO') continue;
-        const photo = particle.mesh.clone();
+        const photo = clonePhotoForExport(particle.mesh);
         photo.position.copy(particle.posTree);
         photo.scale.setScalar(particle.baseScale);
         photo.lookAt(0, photo.position.y, 0);

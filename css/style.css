@@ -684,7 +684,7 @@ body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-r
 #touch-fallback {
     position: fixed;
     z-index: 12;
-    inset: auto 0 3px;
+    inset: auto 0 106px;
     margin: 0 auto;
     width: max-content;
     max-width: 90vw;
@@ -697,3 +697,12 @@ body:is([data-style="pink"], [data-style="ice"], [data-style="anime"]) .aurora-r
 }
 
 :is(.opening, .ui-hidden-all) #touch-fallback { visibility: hidden; }
+
+
+.controls-idle #touch-fallback { bottom: 19px; }
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.controls-wrapper, .music-controls, #webcam-wrapper, #music-credit) {
+        transition: none !important;
+    }
+}

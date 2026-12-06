@@ -13,6 +13,7 @@ import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { initOpening, updateOpening, showCard } from './opening.js';
 import { initAtmosphere, updateAtmosphere } from './atmosphere.js';
+import { updateFloatingPhotos } from './floating-photos.js';
 import { particleSystem } from './particle.js';
 
 function boot() {
@@ -76,6 +77,7 @@ function animate() {
     updateStar(dt);
 
     controls.update();
+    updateFloatingPhotos(dt);
     updatePhotoInteraction(performance.now());
     renderer.render(scene, camera);
     updateAtmosphere(dt);

@@ -45,6 +45,11 @@ export class Particle {
         const isPhoto = this.type === 'PHOTO';
         const isFocused = focused === this.mesh;
         let destination = this.posTree;
+        if (this.featureAnchor && mode === 'TREE') {
+            destination = target.copy(this.featureAnchor);
+            destination.y += Math.sin(time * 0.81 + this.phase) * 0.22;
+            destination.applyMatrix4(inverse);
+        }
         if (opening && !isPhoto && !this.isDust) {
             destination = target.copy(this.posScatter).lerp(this.posTree, opening.gather);
         } else if (isFocused) {
@@ -58,17 +63,17 @@ export class Particle {
         this.mesh.position.lerp(destination, isFocused ? focusMove : move);
 
         let size = this.baseScale;
-        if (opening && isPhoto) size *= opening.ornaments;
+        if (opening && isPhoto && !this.featureAnchor) size *= opening.ornaments;
         else if (opening && !this.isDust) size *= opening.reveal;
         else if (this.isDust) size *= mode === 'TREE' ? 0 : 0.88 + 0.22 * Math.sin(time * 0.9 + this.phase);
         else if (isFocused) size = 4.5;
-        else if (isPhoto && mode === 'SCATTER') size *= 1.75;
+        else if (isPhoto && mode === 'SCATTER') size *= this.featureAnchor ? 0.88 : 1.75;
         else if (!isPhoto && mode !== 'TREE') size *= 0.69;
         if (isPhoto && STATE.photoHover === this.mesh) size *= 1.3;
 
         this.mesh.scale.setScalar(THREE.MathUtils.lerp(this.mesh.scale.x, size, resize));
         if (isPhoto) {
-            if (mode === 'TREE') {
+            if (mode === 'TREE' && !this.featureAnchor) {
                 this.mesh.lookAt(0, this.mesh.position.y, 0);
                 this.mesh.rotateY(Math.PI);
             } else {
@@ -80,7 +85,7 @@ export class Particle {
 
 export function updateParticles(dt, mode, focusTarget) {
     const focused = mode === 'FOCUS' ? focusTarget : null;
-    if (focused) inverse.copy(mainGroup.matrixWorld).invert();
+    inverse.copy(mainGroup.matrixWorld).invert();
     const move = damp(mode === 'TREE' ? 2.05 : 1.23, dt);
     const focusMove = damp(5, dt);
     const resize = damp(4, dt);

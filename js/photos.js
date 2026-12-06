@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { mainGroup } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
+import { arrangeFloatingPhotos } from './floating-photos.js';
 import { createPlaceholderTexture } from './utils.js';
 
 /**
@@ -26,6 +27,7 @@ const FRAME_MAT = new THREE.MeshStandardMaterial({
 });
 
 let layoutQueued = false;
+let initialPhotosReady = false;
 let nextPhotoIndex = 0;
 let firstPhoto = null;
 let firstPhotoIndex = Infinity;
@@ -70,6 +72,8 @@ export async function loadInitialPhotos() {
             addPhotoToScene(createPlaceholderTexture(i));
         }
     }
+    initialPhotosReady = true;
+    queueLayout();
 }
 
 async function readManifest(url) {
@@ -133,7 +137,10 @@ function addPhotoToScene(texture, index = Infinity) {
 
     const group = new THREE.Group();
     group.add(frame, photo);
-    group.userData.photo = { image: texture.image, width: frame.scale.x * 1.4, height: frame.scale.y * 1.4 };
+    group.userData.photo = {
+        image: texture.image, width: frame.scale.x * 1.4, height: frame.scale.y * 1.4,
+        index: Number.isFinite(index) ? index : nextPhotoIndex++,
+    };
     group.scale.setScalar(1.05);
 
     if (index < firstPhotoIndex) {
@@ -163,6 +170,10 @@ function queueLayout() {
 export function updatePhotoLayout() {
     const photos = particleSystem.filter((p) => p.type === 'PHOTO');
     if (!photos.length) return;
+    if (initialPhotosReady) {
+        const ordered = photos.slice().sort((a, b) => a.mesh.userData.photo.index - b.mesh.userData.photo.index);
+        arrangeFloatingPhotos(ordered);
+    }
 
     const fullH = CONFIG.particles.treeHeight;
     const h = fullH * 0.9;

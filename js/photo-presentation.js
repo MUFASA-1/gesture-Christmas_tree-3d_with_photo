@@ -22,7 +22,7 @@ export function presentPhoto(frame, image, onLayout) {
 
     const landed = () => {
         if (frame.hidden || frame.inert) return;
-        burst(frame, color);
+        burstAround(frame.getBoundingClientRect(), color);
         frame.dispatchEvent(new Event('photo-landed', { bubbles: true }));
     };
     if (reduceMotion.matches) {
@@ -58,7 +58,7 @@ export function dismissPhoto(frame) {
     }
     const animation = frame.animate([
         from, { opacity: 0, transform: raisedFrom },
-    ], { duration: 460, easing: 'ease-in', fill: 'forwards' });
+    ], { duration: 800, easing: 'ease-in', fill: 'forwards' });
     animations.set(frame, animation);
     animation.finished.then(() => {
         if (animations.get(frame) !== animation) return;
@@ -67,16 +67,15 @@ export function dismissPhoto(frame) {
     }, () => {});
 }
 
-function burst(frame, color) {
+export function burstAround(box, color, count = 10) {
     if (reduceMotion.matches) return;
-    const box = frame.getBoundingClientRect();
     sparkMask ??= `url("${glowTexture().image.toDataURL()}")`;
     const sparks = document.createElement('div');
     sparks.className = 'photo-sparks';
     sparks.setAttribute('aria-hidden', 'true');
     sparks.style.color = color;
-    for (let i = 0; i < 10; i++) {
-        const angle = i / 10 * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+        const angle = i / count * Math.PI * 2;
         const dx = Math.cos(angle);
         const dy = Math.sin(angle);
         const radius = 21 + Math.random() * 22;

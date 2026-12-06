@@ -34,7 +34,7 @@ export function photoAt(x, y, expansion = 1.3, only = null) {
     let closest = Infinity;
     let target = null;
     for (const { type, mesh } of particleSystem) {
-        if (type !== 'PHOTO' || (only && mesh !== only)) continue;
+        if (type !== 'PHOTO' || mesh.userData.photo.interactive === false || (only && mesh !== only)) continue;
         inverse.copy(mesh.matrixWorld).invert();
         ray.copy(raycaster.ray).applyMatrix4(inverse);
         if (!ray.intersectPlane(plane, hit)) continue;
