@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Grand Luxury Tree · 手势控制 3D 圣诞树</title>
     <meta name="description" content="用手势和照片点亮的 3D 粒子圣诞树，基于 Three.js 与 MediaPipe。">
+    <meta name="robots" content="noindex">
     <meta name="theme-color" content="#050d1a">
 
     <!-- 分享到社交平台时的预览卡片 -->
@@ -43,6 +44,10 @@
 
     <div id="ui-layer">
         <h1>Merry Christmas</h1>
+        <div id="greeting" hidden>
+            <p id="greeting-to" dir="auto" hidden></p>
+            <p id="greeting-message" dir="auto" hidden></p>
+        </div>
 
         <div class="controls-wrapper">
             <div class="btn-group">
@@ -101,25 +106,14 @@
         <div id="status-info">Initializing…</div>
     </div>
 
-    <audio id="bgm" src="assets/jingle-bells.mp3" loop preload="auto"></audio>
-    <button id="music-btn" type="button" aria-label="音乐开关" style="position:fixed;top:14px;right:14px;z-index:999;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,217,102,.55);background:rgba(5,13,26,.55);font-size:20px;cursor:pointer;">🔇</button>
-    <div style="position:fixed;left:10px;bottom:8px;z-index:998;font-size:10px;color:rgba(255,255,255,.35);">Music: “Jingle Bells” by Kevin MacLeod (CC BY 4.0)</div>
-    <script>
-      (function () {
-        var audio = document.getElementById('bgm');
-        var btn = document.getElementById('music-btn');
-        var started = false;
-        function play() { audio.play().then(function () { btn.textContent = '🔊'; }).catch(function () {}); }
-        function startOnce() { if (!started) { started = true; play(); } }
-        document.addEventListener('pointerdown', startOnce);
-        document.addEventListener('keydown', startOnce);
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (audio.paused) { started = true; play(); } else { audio.pause(); btn.textContent = '🔇'; }
-        });
-      })();
-    </script>
+    <audio id="bgm" src="assets/music-1.mp3" loop preload="none"></audio>
+    <div class="music-controls">
+        <button id="music-btn" type="button" aria-label="音乐开关" aria-pressed="false">🔇</button>
+        <button id="music-next" type="button" disabled>下一首</button>
+    </div>
+    <div id="music-credit">Music: “Jingle Bells” by Kevin MacLeod (CC BY 4.0)</div>
 
+    <script type="module" src="js/music.js"></script>
     <script type="module" src="js/main.js"></script>
 </body>
 </html>

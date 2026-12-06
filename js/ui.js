@@ -6,6 +6,8 @@ import { handleImageUpload } from './photos.js';
 import { saveImage } from './capture.js';
 import { isDemoMode } from './demo.js';
 
+import { greeting } from './greeting.js';
+
 const SEEN_KEY = 'grand-luxury-tree:onboarded';
 
 let statusEl = null;
@@ -13,6 +15,13 @@ let debugEl = null;
 let onboardingEl = null;
 
 export function initUI() {
+    for (const [id, line] of [['greeting-to', greeting.to], ['greeting-message', greeting.message]]) {
+        const element = document.getElementById(id);
+        element.textContent = line;
+        element.hidden = !line;
+    }
+    document.getElementById('greeting').hidden = !greeting.to && !greeting.message;
+
     statusEl = document.getElementById('status-info');
     debugEl = document.getElementById('debug-info');
     onboardingEl = document.getElementById('onboarding');

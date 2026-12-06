@@ -6,6 +6,8 @@
  */
 import { composer, renderer } from './scene.js';
 
+import { greeting } from './greeting.js';
+
 const TITLE = 'Merry Christmas';
 const WATERMARK = '✦ Merry Christmas ✦';
 
@@ -78,6 +80,15 @@ function drawTitle(ctx, width, height) {
 
     ctx.shadowBlur = 0;
     ctx.letterSpacing = '0px';
+    ctx.fillStyle = '#fff3d8';
+    ctx.font = `400 ${Math.round(36 * scale)}px system-ui, sans-serif`;
+    let y = 163 * scale;
+    for (const line of [greeting.to, greeting.message]) {
+        if (!line) continue;
+        ctx.fillText(line, width / 2, y, width * 0.9);
+        y += 45 * scale;
+    }
+
     ctx.font = `400 ${Math.round(14 * scale)}px ui-monospace, Menlo, monospace`;
     ctx.fillStyle = 'rgba(212, 175, 55, 0.35)';
     ctx.textAlign = 'right';

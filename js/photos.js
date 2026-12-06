@@ -43,11 +43,16 @@ export function photoCount() {
  * manifest.json：文件不存在就静默回退到示例图。
  */
 export async function loadInitialPhotos() {
-    const local = await readManifest();
+    const order = new URLSearchParams(location.search).get('order');
+    const directory = order === null ? './images' : `./orders/${order}`;
+    const manifest = order === null ? CONFIG.preload.manifest : `${directory}/manifest.json`;
+    const local = order === null || /^[A-Za-z0-9]{8}$/.test(order)
+        ? await readManifest(manifest)
+        : [];
 
     if (local.length) {
-        await Promise.all(local.map((name) => loadPhoto(`./images/${name}`)));
-    } else {
+        await Promise.all(local.map((name) => loadPhoto(`${directory}/${encodeURIComponent(name)}`)));
+    } else if (order === null) {
         await Promise.all(CONFIG.preload.fallbackImages.map((url) => loadPhoto(url)));
     }
 
@@ -60,12 +65,15 @@ export async function loadInitialPhotos() {
     }
 }
 
-async function readManifest() {
+async function readManifest(url) {
     try {
-        const res = await fetch(CONFIG.preload.manifest, { cache: 'no-cache' });
+        const res = await fetch(url, { cache: 'no-cache' });
         if (!res.ok) return [];
         const list = await res.json();
-        return Array.isArray(list) ? list.filter((n) => typeof n === 'string') : [];
+        if (!Array.isArray(list)) return [];
+        return list.filter((name) => typeof name === 'string'
+            && name.trim() && name !== '.' && name !== '..' && !/[/\\]/.test(name))
+            .slice(0, CONFIG.photos.maxCount);
     } catch {
         // 没有 manifest 是完全正常的情况，不值得打扰用户
         return [];

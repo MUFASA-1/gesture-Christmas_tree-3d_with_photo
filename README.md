@@ -154,3 +154,24 @@ MIT，见 [LICENSE](LICENSE)。
 如果你觉得这项目有点意思，欢迎 Star ⭐，或者 Fork 改成你喜欢的颜色！
 
 </div>
+
+## 名字祝福
+
+链接可以加入 `?to=名字&msg=祝福语`，也可以和 `style`、`order`、`quality` 一起使用。请分别对参数值做 URL 编码。名字最多 12 个字，祝福语最多 30 个字。「Save Image」会把这两行印在成品图上方。
+
+[粉红款祝福示例](https://mufasa-1.github.io/gesture-Christmas_tree-3d_with_photo/?style=pink&to=%E5%B0%8F%E6%9E%97&msg=%E5%9C%A3%E8%AF%9E%E5%BF%AB%E4%B9%90)
+
+## 新建客户专属页
+
+1. **建文件夹**。在 `orders/` 下新建文件夹，目录名使用密码生成器生成的 8 位大小写字母或数字，避免使用客户姓名和连续编号。
+2. **放照片**。将获准公开托管的照片放入该文件夹，例如 `photo-01.jpg`。
+3. **改 manifest**。在同一目录放入 `manifest.json`，内容是区分大小写的文件名数组，例如 `["photo-01.jpg", "photo-02.jpg"]`。提交文件夹并等 Pages 部署。
+4. **拼链接**。将 `?order=代号` 加到网址后，可继续用 `&` 增加配色和祝福参数，无须改代码。可参考[冰雪款示例订单](https://mufasa-1.github.io/gesture-Christmas_tree-3d_with_photo/?order=r7V4x2Qm&style=ice&to=%E5%B0%8F%E6%9E%97&msg=%E5%9C%A3%E8%AF%9E%E5%BF%AB%E4%B9%90)。
+
+未带 `order` 时读取默认示例照片。无效代号或加载不到订单照片时显示占位图。页面声明 `noindex`。GitHub Pages 和公开仓库中的照片可被直接访问，订单代号与 `noindex` 均不提供访问控制。
+
+## 添加音乐
+
+`assets/music-1.mp3` 是原有的《Jingle Bells》，原署名随曲目显示。`assets/music.json` 数组从第 1 首起按槽位编号，`null` 表示预留槽位。
+
+例如，把有授权的音乐保存为 `assets/music-2.mp3`，将清单的第 2 项从 `null` 改为 `{"credit":"曲名 · 作者 · 授权信息"}`。按同样方式添加第 3 首及后续曲目。提交文件和清单后，「下一首」按已配置曲目循环，刷新后恢复上次选择。只有一首可用时按钮禁用。
