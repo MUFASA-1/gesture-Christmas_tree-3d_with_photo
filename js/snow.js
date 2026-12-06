@@ -39,10 +39,15 @@ function createLayer(count, color, size, opacity, depth, spread, fall, variation
     return { points, position, speed, sway, opacity };
 }
 
+export function setNearSnowEnabled(enabled) {
+    if (layers[1]) layers[1].points.visible = enabled;
+}
+
 export function updateSnow(dt) {
     const visibility = STATE.opening?.snow ?? 1;
     const t = clock.elapsedTime;
     for (const { points, position, speed, sway, opacity } of layers) {
+        if (!points.visible) continue;
         points.material.opacity = opacity * visibility;
         const data = position.array;
         for (let i = 0; i < speed.length; i++) {

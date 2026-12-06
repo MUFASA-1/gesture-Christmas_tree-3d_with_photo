@@ -78,7 +78,7 @@ function animate() {
     controls.update();
     updatePhotoInteraction(performance.now());
     renderer.render(scene, camera);
-    updateAtmosphere(performance.now());
+    updateAtmosphere(dt);
 }
 
 /** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */

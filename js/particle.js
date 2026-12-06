@@ -86,6 +86,6 @@ export function updateParticles(dt, mode, focusTarget) {
     const resize = damp(4, dt);
     const time = clock.elapsedTime;
     for (const particle of particleSystem) {
-        particle.update(mode, focused, time, STATE.opening, move, focusMove, resize);
+        if (!particle.detailCulled) particle.update(mode, focused, time, STATE.opening, move, focusMove, resize);
     }
 }

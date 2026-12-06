@@ -5,10 +5,12 @@ import { scene, mainGroup, camera, clock } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { glowTexture, glowStrength } from './utils.js';
 
+import { createGifts } from './gifts.js';
+
 let star;
+let gifts;
 let ornaments;
 let dust;
-const starPosition = new THREE.Vector3();
 const white = new THREE.Color(0xffffff);
 const twinkleTime = { value: 0 };
 const frozenTime = { value: 0 };
@@ -71,6 +73,8 @@ export function createTree() {
 
     star = createStar();
     scene.add(star);
+    gifts = createGifts();
+    scene.add(gifts);
     if (CONFIG.activeQuality !== 'low') {
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
             color: 0xffc16a, map: glowTexture(), opacity: 0.32 * glowStrength(),
@@ -100,9 +104,15 @@ export function createDust() {
     particleSystem.push(...particles);
 }
 
-export function starScreenPosition() {
-    if (!star?.visible) return null;
-    return starPosition.copy(star.position).project(camera);
+export function reduceTreeDetail() {
+    const geometry = ornaments.geometry;
+    const particles = ornaments.userData.particles;
+    const current = Math.min(particles.length, geometry.drawRange.count);
+    const next = Math.max(1650, Math.floor(current * 0.84));
+    if (next >= current) return false;
+    geometry.setDrawRange(0, next);
+    for (let i = next; i < current; i++) particles[i].detailCulled = true;
+    return true;
 }
 
 export function updateStar(dt) {
@@ -110,6 +120,7 @@ export function updateStar(dt) {
     star.visible = reveal > 0;
     star.scale.setScalar(reveal);
     star.lookAt(camera.position);
+    gifts.scale.setScalar(STATE.opening ? THREE.MathUtils.smoothstep(STATE.opening.gather, 0.6, 1) : 1);
     star.material.emissiveIntensity = 0.9 + 0.25 * Math.sin(clock.elapsedTime * 1.6);
     const halo = star.children[0];
     if (halo) halo.material.opacity = (0.27 + 0.07 * Math.sin(clock.elapsedTime * 1.6)) * glowStrength();
