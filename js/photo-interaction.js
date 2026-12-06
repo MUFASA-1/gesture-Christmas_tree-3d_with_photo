@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { STATE } from './config.js';
-import { camera, mainGroup, renderer } from './scene.js';
+import { camera, mainGroup, renderer, setCardFraming } from './scene.js';
 import { particleSystem } from './particle.js';
 import { updateDwell } from './hand-tracking.js';
+
+import { hideCard } from './opening.js';
+import { presentPhoto, dismissPhoto } from './photo-presentation.js';
 
 const cursor = document.getElementById('hand-cursor');
 const view = document.getElementById('photo-view');
@@ -42,12 +45,9 @@ export function photoAt(x, y, expansion = 1.6) {
 export function showPhoto(target) {
     if (!target) return;
     const image = target.userData.photo.image;
-    const preview = view.firstElementChild;
-    preview.width = image.width;
-    preview.height = image.height;
-    preview.src = image.currentSrc || image.src || image.toDataURL();
+    hideCard();
     selected = target;
-    view.hidden = false;
+    presentPhoto(view, image, () => setCardFraming(view, true));
     const bounds = view.getBoundingClientRect();
     const x = (STATE.hand.x + 1) * innerWidth / 2;
     const y = (STATE.hand.y + 1) * innerHeight / 2;
@@ -59,7 +59,7 @@ export function closePhoto() {
     if (!selected) return false;
     blockedPhoto = selected;
     selected = null;
-    view.hidden = true;
+    dismissPhoto(view, () => setCardFraming(view, false));
     resetDwell();
     return true;
 }
@@ -97,7 +97,10 @@ export function initPhotoClicks(showCard) {
         clickStart = null;
         if (!start || start.opening || STATE.opening || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) return;
         const photo = photoAt(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2, 1.2);
-        if (photo) showCard(photo.userData.photo.image);
+        if (photo) {
+            closePhoto();
+            showCard(photo.userData.photo.image);
+        }
     });
 }
 

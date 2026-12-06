@@ -481,56 +481,102 @@ body:is([data-style="pink"], [data-style="ice"]) #greeting {
 }
 #hand-cursor.selected { border-color: #80fff0; }
 #hand-cursor.lost { opacity: .16; }
-#photo-view {
+:is(#photo-view, #card-photo) {
     position: fixed;
     z-index: 21;
-    inset: 50% auto auto 50%;
-    transform: translate(-50%, -50%);
-    border: 2px solid #ffd986;
-    background: #120e1a;
-    box-shadow: 0 10px 36px #0008;
-    cursor: pointer;
-}
-#photo-view img {
-    display: block;
-    width: auto;
-    height: auto;
-    max-width: 76vw;
-    max-height: 67vh;
-}
-
-#card-photo {
-    position: fixed;
-    z-index: 8;
     left: 74%;
     top: var(--card-center-y, 54%);
     transform: translate(-50%, -50%);
-    padding: 3px;
-    border: 1px solid #e7bb72;
-    border-radius: 3px;
-    background: #22192a;
-    box-shadow: 0 8px 26px #0006;
+    padding: 4px;
+    border: 1px solid color-mix(in srgb, var(--photo-glow) 52%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--photo-glow) 9%, #110d1d);
+    box-shadow: 0 0 22px color-mix(in srgb, var(--photo-glow) 33%, transparent),
+        0 12px 32px #0007;
     cursor: pointer;
 }
-#card-photo:not([hidden]) { animation: photo-reveal 1s ease-out both; }
-#card-photo img {
+
+:is(#photo-view, #card-photo) img {
     display: block;
-    width: var(--card-photo-width, 42vw);
+    width: var(--card-photo-width, 40vw);
     height: var(--card-photo-height, auto);
     object-fit: contain;
+    border-radius: 9px;
+    mask-image:
+        linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+        linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+    mask-composite: intersect;
 }
-@keyframes photo-reveal { from { opacity: 0; } to { opacity: 1; } }
+
+:is(#photo-view, #card-photo).photo-leaving { pointer-events: none; }
+
+.photo-sparks {
+    position: fixed;
+    inset: 0;
+    z-index: 22;
+    pointer-events: none;
+}
+
+.photo-sparks i {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    background-color: currentColor;
+    mask-size: contain;
+}
 .opening #onboarding,
 .opening #webcam-wrapper { visibility: hidden; }
 .opening-wait #greeting { opacity: 0; }
 .opening #greeting { transition: opacity 1s ease; }
 body.ui-hidden-all.opening #ui-layer { visibility: visible; opacity: 1; }
 body.ui-hidden-all.opening .controls-wrapper { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) {
-    #card-photo:not([hidden]) { animation: none; }
-}
 
 #hand-cursor.pose-holding {
     background: conic-gradient(#fff1a7 var(--pose-progress, 0deg), #17172bcc 0);
     border-color: #fff1a7;
+}
+
+
+:is(.controls-wrapper, .music-controls, #webcam-wrapper, #music-credit) {
+    transition: opacity .32s ease, visibility 0s;
+}
+
+:is(.controls-idle, .ui-hidden-all) :is(.controls-wrapper, .music-controls, #music-credit),
+.controls-idle:not(.debug-visible) #webcam-wrapper {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .32s ease, visibility 0s linear .32s;
+}
+
+.opening :is(.controls-wrapper, .music-controls, #music-credit) {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: none;
+}
+
+.controls-wrapper { gap: 5px; }
+.controls-wrapper .upload-btn {
+    min-height: 30px;
+    padding: 5px 13px;
+    box-sizing: border-box;
+    color: #f7daa4;
+    background: rgba(15, 12, 25, .46);
+    border-radius: 5px;
+    font-size: 9px;
+    letter-spacing: 1.25px;
+}
+.controls-wrapper .upload-btn:is(:hover, :focus-within) {
+    color: #171221;
+    background: #ecc879;
+}
+.controls-wrapper .hint-text { margin: 3px 0 0; }
+
+@media (max-width: 1280px) {
+    .controls-wrapper {
+        width: min(calc(100% - 28px), 328px);
+        inset-inline: 0;
+        margin-inline: auto;
+    }
 }

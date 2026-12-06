@@ -6,6 +6,8 @@ import { getFirstPhoto } from './photos.js';
 import { setCardFraming, controls } from './scene.js';
 import { prepareNameIntro, finishNameIntro, updateNameIntro } from './name-intro.js';
 
+import { presentPhoto, dismissPhoto } from './photo-presentation.js';
+
 const frame = document.getElementById('card-photo');
 let startTime;
 let photoTimer;
@@ -21,21 +23,15 @@ export function cardPhoto() {
 export function showCard(image = getFirstPhoto()) {
     if (!image) return;
     currentPhoto = image;
-    const preview = frame.firstElementChild;
-    preview.width = image.width;
-    preview.height = image.height;
-    preview.src = image.currentSrc || image.src || image.toDataURL();
-    frame.hidden = false;
-    setCardFraming(true);
+    presentPhoto(frame, image, () => setCardFraming(frame, true));
     clearTimeout(photoTimer);
     photoTimer = setTimeout(hideCard, 5200);
 }
 
-function hideCard() {
+export function hideCard() {
     clearTimeout(photoTimer);
-    frame.hidden = true;
     currentPhoto = null;
-    setCardFraming(false);
+    dismissPhoto(frame, () => setCardFraming(frame, false));
 }
 frame.addEventListener('click', hideCard);
 

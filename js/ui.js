@@ -13,6 +13,17 @@ const SEEN_KEY = 'grand-luxury-tree:onboarded';
 let statusEl = null;
 let debugEl = null;
 let onboardingEl = null;
+let idleTimer;
+
+function wakeControls() {
+    document.body.classList.remove('controls-idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+        if (document.activeElement?.matches(':focus-visible')
+            && document.activeElement.closest('.controls-wrapper, .music-controls')) return;
+        document.body.classList.add('controls-idle');
+    }, 2500);
+}
 
 export function initUI() {
     for (const [id, line] of [['greeting-to', greeting.to], ['greeting-message', greeting.message]]) {
@@ -32,6 +43,13 @@ export function initUI() {
     document.getElementById('help-btn').addEventListener('click', () => toggleOnboarding(true));
     document.getElementById('onboarding-close').addEventListener('click', () => toggleOnboarding(false));
 
+    if (!isDemoMode()) {
+        window.addEventListener('pointermove', wakeControls, { passive: true });
+        window.addEventListener('pointerdown', wakeControls, { passive: true });
+        window.addEventListener('keydown', wakeControls);
+        window.addEventListener('focusout', wakeControls);
+        wakeControls();
+    }
     window.addEventListener('keydown', onKeyDown);
 
     if (!isDemoMode() && !hasSeenOnboarding()) toggleOnboarding(true);

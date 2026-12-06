@@ -104,17 +104,18 @@ function onResize() {
     renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
-let cardFraming = false;
+let activePhoto = null;
 
-export function setCardFraming(active) {
-    cardFraming = active;
+export function setCardFraming(frame, active) {
+    if (!active && activePhoto !== frame) return;
+    activePhoto = active ? frame : null;
     updateGreetingFraming();
 }
 
 function updateGreetingFraming() {
     const width = innerWidth;
     const height = innerHeight;
-    const layout = contentLayout(cardFraming);
+    const layout = contentLayout(Boolean(activePhoto));
     const visibleHeight = 2 * CONFIG.camera.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const worldHeight = CONFIG.particles.treeHeight + 10;
     const worldWidth = CONFIG.particles.treeRadius * 2 + 11;
@@ -124,9 +125,9 @@ function updateGreetingFraming() {
         layout.treeWidth / height * visibleHeight / worldWidth
     );
     camera.setViewOffset(width, height, width / 2 - layout.treeCenterX, height / 2 - layout.centerY, width, height);
-    const photo = document.getElementById('card-photo');
-    photo.style.setProperty('--card-center-y', layout.centerY + 'px');
-    if (cardFraming) {
+    if (activePhoto) {
+        const photo = activePhoto;
+        photo.style.setProperty('--card-center-y', layout.centerY + 'px');
         const image = photo.firstElementChild;
         const size = fitCardPhoto(layout, Number(image.getAttribute('width')), Number(image.getAttribute('height')));
         photo.style.setProperty('--card-photo-width', size.width + 'px');
