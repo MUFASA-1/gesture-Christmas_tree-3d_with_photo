@@ -4,7 +4,6 @@ import { CARD_SIZE, createPhotoCard, setPhotoCardOpacity } from './photo-frame.j
 import { camera } from './scene.js';
 import { burstAround } from './photo-presentation.js';
 
-const cardSize = CONFIG.colors.crown ? 2.22 : 2.72;
 const mounts = CONFIG.colors.crown?.photoAnchors ?? [[-7.9, 1.2, 5.5], [7.8, 1.8, 4.6], [8.1, -7.2, 5.8]];
 const tint = '#' + CONFIG.colors.champagneGold.toString(16).padStart(6, '0');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -30,10 +29,13 @@ export function arrangeFloatingPhotos(photos) {
     next.forEach((particle, index) => {
         const { mesh } = particle;
         const card = floating.get(mesh) ?? buildCard(mesh);
+        card.size = index === 0 ? CONFIG.photoFrame.primary : CONFIG.photoFrame.secondary;
         if (!particle.featureAnchor) {
             for (const child of card.ornaments) child.visible = false;
-            Object.assign(mesh.userData.photo, { width: cardSize, height: cardSize, interactive: false });
+            mesh.userData.photo.interactive = false;
         }
+        Object.assign(mesh.userData.photo, { width: card.size, height: card.size });
+        card.shell.scale.setScalar(card.size / CARD_SIZE);
         particle.featureAnchor ??= new THREE.Vector3();
         particle.featureAnchor.fromArray(mounts[index]);
     });
@@ -53,8 +55,17 @@ function buildCard(mesh) {
 export function updateFloatingPhotos(dt) {
     const blocked = fullFrames.some(frame => !frame.hidden && !frame.inert);
     const show = !blocked && (!STATE.opening || STATE.opening.ornaments > 0.16);
+    const foreground = STATE.mode === 'TREE';
     for (const { mesh } of featured) {
         const card = floating.get(mesh);
+        if (card.foreground !== foreground) {
+            card.foreground = foreground;
+            card.shell.renderOrder = foreground ? 2 : 0;
+            card.shell.children.forEach((layer, index) => {
+                layer.material.depthTest = !foreground;
+                layer.renderOrder = foreground ? index : 0;
+            });
+        }
         const previous = card.phase;
         const next = show ? 1 : 0;
         const phase = reduceMotion.matches ? next
@@ -65,14 +76,14 @@ export function updateFloatingPhotos(dt) {
         card.shell.visible = phase > 0;
         const eased = 1 - (1 - phase) ** 3;
         card.shell.position.y = -0.38 * (1 - eased);
-        card.shell.scale.setScalar(cardSize / CARD_SIZE * (0.92 + 0.08 * eased));
+        card.shell.scale.setScalar(card.size / CARD_SIZE * (0.92 + 0.08 * eased));
         setPhotoCardOpacity(card.shell, eased);
         mesh.userData.photo.interactive = show && phase > 0.48;
-        if (phase === 1 && previous < 1 && !reduceMotion.matches) sparkle(mesh);
+        if (phase === 1 && previous < 1 && !reduceMotion.matches) sparkle(mesh, card.size);
     }
 }
 
-function sparkle(mesh) {
+function sparkle(mesh, cardSize) {
     mesh.getWorldPosition(world);
     camera.updateMatrixWorld();
     projected.copy(world).project(camera);

@@ -488,10 +488,10 @@ body:is([data-style="pink"], [data-style="ice"]) #greeting {
     top: var(--card-center-y, 54%);
     transform: translate(-50%, -50%);
     padding: 4px;
-    border: 1px solid #e8c88a;
+    border: 1px solid var(--photo-frame-trim);
     border-radius: 10px;
-    background: #f6f0e4;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+    background: var(--photo-frame-paper);
+    box-shadow: 0 16px 36px rgba(25, 8, 36, .50);
     cursor: pointer;
 }
 
@@ -501,20 +501,7 @@ body:is([data-style="pink"], [data-style="ice"]) #greeting {
     height: var(--card-photo-height, auto);
     object-fit: contain;
     border-radius: 5px;
-    outline: 1px solid rgba(0, 0, 0, .10);
-}
-
-body[data-style='purple'] :is(#photo-view, #card-photo) {
-    padding: clamp(7px, 1.05vw, 12px);
-    border-color: rgba(237, 214, 172, .38);
-    border-radius: 19px;
-    background: #241932;
-    box-shadow: 0 16px 36px rgba(0, 0, 0, .50), 0 0 18px rgba(174, 116, 232, .10);
-}
-
-body[data-style='purple'] :is(#photo-view, #card-photo) img {
-    border-radius: 11px;
-    outline-color: rgba(235, 210, 255, .18);
+    outline: 1px solid var(--photo-frame-edge);
 }
 
 :is(#photo-view, #card-photo).photo-leaving { pointer-events: none; }
@@ -716,6 +703,9 @@ body[data-style="purple"] #touch-fallback {
     transition: opacity .25s ease, visibility .25s;
 }
 body[data-style="purple"].controls-idle #touch-fallback { opacity: 0; visibility: hidden; }
+@media (max-width: 550px) {
+    body[data-style="purple"] #touch-fallback { top: 112px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
     :is(.controls-wrapper, .music-controls, #webcam-wrapper, #music-credit) {

@@ -103,7 +103,7 @@ export function createOrnaments() {
         batch.frustumCulled = false;
         batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         const pieces = specs.map(([, level, angle, size], index) => {
-            const radius = 11.1 * (1 - level) ** 0.96;
+            const radius = 10.65 * (1 - level) ** 0.96;
             const holder = new THREE.Object3D();
             holder.scale.setScalar(size * 1.54);
             const position = new THREE.Vector3(radius * Math.cos(angle), (level - .5) * CONFIG.particles.treeHeight,

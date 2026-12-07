@@ -4,6 +4,15 @@
  */
 
 export const CONFIG = {
+    photoFrame: {
+        unit: 1.4,
+        primary: 2.95,
+        secondary: 2.18,
+        inset: 0.048,
+        paper: '#50354f',
+        trim: '#aa7797',
+        photoEdge: '#896280',
+    },
     colors: {
         bg: 0x050d1a,            // 深邃午夜蓝
         fog: 0x050d1a,
@@ -83,9 +92,11 @@ const STYLE_PRESETS = {
         treeGradient: [0x7042a8, 0x9161c8, 0xc393e3], treeHighlights: [0xf3aacb, 0xf6f0e4],
         crown: {
             seed: 71293,
-            core: 0x532773,
-            route: 0xffd5ad,
-            photoAnchors: [[-4.4, 1.25, 5.9], [3.0, 4.2, 5.6], [5.2, -6.05, 7.6]],
+            core: 0x311b42,
+            needles: 0x765272,
+            warmLight: 0xf5ac8d,
+            route: 0xffcdb1,
+            photoAnchors: [[-5.2, -0.55, 6.7], [3.18, 4.0, 5.4], [5.55, -6.1, 7.45]],
         },
     },
     ice:   {
@@ -137,12 +148,6 @@ export function applyQuality() {
 }
 
 function detectTier() {
-    // 粗略指针 = 触摸屏，基本等同于手机 / 平板
     const isTouch = window.matchMedia?.('(pointer: coarse)').matches;
-    const cores = navigator.hardwareConcurrency || 4;
-    const narrow = Math.min(window.innerWidth, window.innerHeight) < 500;
-
-    if (isTouch && (narrow || cores <= 4)) return 'low';
-    if (isTouch || cores <= 4) return 'medium';
-    return 'high';
+    return isTouch ? 'medium' : 'high';
 }

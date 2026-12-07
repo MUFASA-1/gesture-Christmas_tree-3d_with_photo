@@ -101,75 +101,158 @@ export function createTree() {
     star.add(halo);
 }
 
-const branchLevels = [0.08, 0.19, 0.31, 0.43, 0.55, 0.68, 0.79, 0.89];
-const branchEnds = [10.6, 9.8, 8.7, 7.6, 6.45, 5.15, 3.86, 2.42];
+const branchLevels = [0.066, 0.158, 0.257, 0.368, 0.469, 0.58, 0.69, 0.783, 0.872, 0.946];
 const turn = Math.PI * 2;
+const routePhase = 0.66;
+const crownRadius = level => 10.95 * (1 - level) ** 0.99 + 0.27;
+const branchEnds = branchLevels.map(crownRadius);
+const routeAngle = level => routePhase + turn * 3 * ((level - 0.054) / 0.875);
 
 function createFoliage(palette) {
+    const random = seededRandom(palette.seed + 67);
     const { treeHeight } = CONFIG.particles;
-    const rings = [[0, 1.1]];
-    branchLevels.forEach((level, index) => {
-        const width = branchEnds[index];
-        rings.push([level - 0.065, width * 0.68], [level - 0.025, width * 0.95],
-            [level + 0.014, width * 0.83], [level + 0.063, width * 0.70]);
-    });
-    rings.push([1, 0.06]);
-    rings.sort((a, b) => a[0] - b[0]);
-    const sides = 96;
     const positions = [];
-    const triangles = [];
-    rings.forEach(([level, width], ring) => {
-        for (let i = 0; i < sides; i++) {
-            const angle = i / sides * turn;
-            const phase = level * 11;
-            const bough = 0.88 + 0.084 * Math.cos(angle * 7 + phase)
-                + 0.043 * Math.sin(angle * 13 - phase) + 0.040 * Math.sin(angle * 29 + phase);
-            const r = width * bough;
-            const droop = 0.28 * Math.sin(angle * 7 + phase) + 0.21 * Math.sin(angle * 19 - phase);
-            const y = (level - 0.5) * treeHeight + droop * Math.sin(level * Math.PI);
-            positions.push(r * Math.cos(angle), y, r * Math.sin(angle));
-            if (ring === 0) continue;
-            const a = (ring - 1) * sides + i;
-            const b = (ring - 1) * sides + (i + 1) % sides;
-            triangles.push(a, a + sides, b, b, a + sides, b + sides);
+    const faces = [];
+    const flecks = [];
+
+    // A closed inner canopy keeps the silhouette readable from behind.
+    const sides = 36;
+    for (let i = 0; i <= 21; i++) {
+        const level = i / 21;
+        for (let j = 0; j < sides; j++) {
+            const a = j / sides * turn;
+            const radius = i === 0 ? 0.12 : crownRadius(level) *
+                (0.66 + 0.055 * Math.sin(a * 5 + level * 7) + 0.027 * Math.sin(a * 9 - level * 16));
+            positions.push(Math.cos(a) * radius, (level - .5) * treeHeight, Math.sin(a) * radius);
+            flecks.push(.35);
+            if (!i) continue;
+            const prev = (i - 1) * sides;
+            const next = (j + 1) % sides;
+            faces.push(prev + j, prev + sides + j, prev + next, prev + next, prev + sides + j, prev + sides + next);
+        }
+    }
+
+    function addSprig(start, end, width, variation) {
+        const direction = end.clone().sub(start);
+        const sideways = new THREE.Vector3(-direction.z, 0, direction.x).normalize();
+        const axis = direction.clone().normalize();
+        const up = sideways.clone().cross(axis).normalize();
+        const rings = [[0, .14], [.29, .74], [.53, 1], [.74, .58], [.93, .19], [1, .018]];
+        const i0 = positions.length / 3;
+        for (const [j, [at, cross]] of rings.entries()) {
+            const p = start.clone().addScaledVector(direction, at);
+            p.y -= Math.sin(at * Math.PI) * (.10 + width * .16);
+            for (let k = 0; k < 7; k++) {
+                const angle = k / 7 * turn;
+                const r = width * cross * (.84 + random() * .27);
+                const v = p.clone().addScaledVector(sideways, Math.cos(angle) * r)
+                    .addScaledVector(up, Math.sin(angle) * r * .51);
+                positions.push(v.x, v.y, v.z);
+                flecks.push(variation + random() * .22);
+                if (!j) continue;
+                const base = i0 + (j - 1) * 7;
+                const next = (k + 1) % 7;
+                faces.push(base + k, base + k + 7, base + next, base + next, base + k + 7, base + next + 7);
+            }
+        }
+        const needles = CONFIG.activeQuality === 'low' ? 9 : 15;
+        for (let i = 0; i < needles; i++) {
+            const at = .29 + random() * .60;
+            const turn = random() * Math.PI * 2;
+            const across = Math.sin(Math.PI * at) * width;
+            const normal = sideways.clone().multiplyScalar(Math.cos(turn)).addScaledVector(up, Math.sin(turn) * .58);
+            const base = start.clone().addScaledVector(direction, at).addScaledVector(normal, across * .78);
+            const end = base.clone().addScaledVector(normal, width * (.22 + random() * .40))
+                .addScaledVector(axis, width * (.22 + random() * .34));
+            const edge = axis.clone().multiplyScalar(width * (.065 + random() * .045));
+            const first = positions.length / 3;
+            const tone = variation + .13 + random() * .28;
+            for (const point of [base.clone().sub(edge), end, base.clone().add(edge)]) {
+                positions.push(point.x, point.y, point.z);
+                flecks.push(tone);
+            }
+            faces.push(first, first + 1, first + 2);
+        }
+    }
+
+    branchLevels.forEach((level, layer) => {
+        const count = layer < 4 ? 11 : layer < 8 ? 9 : 6;
+        for (let i = 0; i < count; i++) {
+            const a = i / count * turn + layer * 1.13 + (random() - .5) * .39;
+            const h = THREE.MathUtils.clamp(level + (random() - .5) * .066, .045, .98);
+            const radius = crownRadius(h);
+            const reach = radius * (.87 + random() * .16);
+            const y = (h - .5) * treeHeight;
+            const start = new THREE.Vector3(Math.cos(a) * radius * .27, y + .64, Math.sin(a) * radius * .27);
+            const end = new THREE.Vector3(Math.cos(a) * reach, y + (random() - .52) * .69, Math.sin(a) * reach);
+            addSprig(start, end, radius * (.117 + random() * .035), .26 + random() * .50);
+            for (const sign of [-1, 1]) {
+                const root = start.clone().lerp(end, .31 + random() * .24);
+                const spur = a + sign * (.24 + random() * .19);
+                const r = reach * (.73 + random() * .20);
+                addSprig(root, new THREE.Vector3(Math.cos(spur) * r, y - .14 + random() * .91, Math.sin(spur) * r),
+                    radius * (.048 + random() * .025), .27 + random() * .52);
+            }
         }
     });
+
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(triangles);
+    geometry.setAttribute('sprig', new THREE.Float32BufferAttribute(flecks, 1));
+    geometry.setIndex(faces);
     geometry.computeVertexNormals();
     const material = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false,
+        side: THREE.DoubleSide,
         uniforms: {
-            coverage: { value: 0 },
-            shadow: { value: new THREE.Color(palette.core) },
-            needles: { value: new THREE.Color(0x6f436f) },
+            coverage: { value: 1 },
+            shade: { value: new THREE.Color(palette.core) },
+            needles: { value: new THREE.Color(palette.needles) },
+            warm: { value: new THREE.Color(palette.warmLight) },
+            treeHeight: { value: treeHeight },
+            phase: { value: routePhase },
         },
         vertexShader: `
+            attribute float sprig;
+            uniform float treeHeight;
+            uniform float phase;
             varying vec3 surface;
-            varying vec3 direction;
+            varying float diffuse;
+            varying float lamp;
+            varying float tuft;
             void main() {
                 surface = position;
-                direction = normalize(normalMatrix * normal);
+                tuft = sprig;
+                vec3 n = normalize(normal);
+                diffuse = max(0.0, dot(n, normalize(vec3(-.48, .79, .42))));
+                float level = position.y / treeHeight + .5;
+                float route = phase + 18.849556 * ((level - .054) / .875);
+                float radius = 10.95 * pow(clamp(1.0 - level, 0.0, 1.0), .99) + .27;
+                float distanceToLight = length(position.xz - vec2(cos(route), sin(route)) * radius);
+                lamp = exp(-distanceToLight * .70);
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }
         `,
         fragmentShader: `
             uniform float coverage;
-            uniform vec3 shadow;
+            uniform vec3 shade;
             uniform vec3 needles;
+            uniform vec3 warm;
             varying vec3 surface;
-            varying vec3 direction;
+            varying float diffuse;
+            varying float lamp;
+            varying float tuft;
             void main() {
-                vec3 n = normalize(direction);
-                float lit = max(0.0, dot(n, normalize(vec3(-0.6, 0.85, 0.63))));
-                float grain = fract(sin(dot(floor(surface * vec3(12.0, 33.0, 14.0)), vec3(41.37, 57.71, 113.19))) * 43758.54);
-                float angle = atan(surface.z, surface.x);
-                float needlesMask = sin(surface.y * 37.0 + sin(angle * 67.0) * 4.0 + length(surface.xz) * 14.0);
-                float detail = mix(grain, needlesMask * 0.5 + 0.5, 0.5);
-                vec3 tint = mix(shadow, needles, lit * (0.44 + detail * 0.44));
-                tint *= 0.30 + lit * 0.33 + detail * 0.33;
-                gl_FragColor = vec4(tint, coverage * smoothstep(0.0, 0.43, n.z));
+                float stipple = fract(dot(mod(floor(gl_FragCoord.xy), 4.0), vec2(.75488, .56984)));
+                if (coverage < stipple) discard;
+                vec3 grid = floor(surface * vec3(23.0, 39.0, 23.0));
+                float grain = fract(sin(dot(grid, vec3(12.9898, 78.233, 41.391))) * 43758.5453);
+                vec3 broad = floor(surface * vec3(6.0, 9.0, 6.0));
+                float bark = fract(sin(dot(broad, vec3(14.21, 55.19, 85.37))) * 13758.5417);
+                float detail = grain * .71 + bark * .29;
+                vec3 color = mix(shade, needles, clamp(tuft * .60 + detail * .20, 0.0, 1.0));
+                color *= .38 + diffuse * .37 + detail * .34;
+                color = mix(color, warm, lamp * (.04 + .15 * diffuse) * (.33 + detail * .67));
+                gl_FragColor = vec4(color, 1.0);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
             }
@@ -220,11 +303,11 @@ function makeCrownParticles(palette, gradient, pink, cream) {
         const color = gradient[gradientIndex].clone().lerp(gradient[gradientIndex + 1], level * 2 - gradientIndex);
         let flare = false;
         if (role === 'core') {
-            holder.scale.setScalar(0.48 + random() * 0.31);
+            holder.scale.setScalar(0.29 + random() * 0.24);
             color.lerp(core, 0.52).multiplyScalar(0.76 + 0.24 * facing);
         } else if (role === 'branch') {
-            holder.scale.setScalar(0.43 + random() * 0.34);
-            color.lerp(core, 0.40 * (1 - facing)).lerp(cream, 0.13 + facing * 0.27);
+            holder.scale.setScalar(0.34 + random() * 0.29);
+            color.lerp(core, 0.45 * (1 - facing)).lerp(cream, 0.10 + facing * 0.18);
         } else {
             flare = random() < 0.15 && facing > 0.55;
             holder.scale.setScalar((0.52 + random() * 0.32) * (flare ? 1.55 : 1));
@@ -243,73 +326,61 @@ function makeCrownParticles(palette, gradient, pink, cream) {
 
 function createLightRoute(color) {
     const { treeHeight } = CONFIG.particles;
-    const count = { low: 220, medium: 410, high: 550 }[CONFIG.activeQuality];
-    const random = seededRandom(CONFIG.colors.crown.seed + 17);
-    const positions = [];
-    const pathData = [];
-    for (let i = 0; i < count; i++) {
-        const t = (i + random() * 0.75) / count;
-        const angle = 0.42 + t * turn * 4.15 + (random() - 0.5) * 0.14;
-        const radius = 10.3 * (1 - t) ** 1.03 + (random() - 0.5) * 0.65;
-        positions.push(Math.cos(angle) * radius, (t - 0.49) * treeHeight * 0.985 + (random() - 0.5) * 0.54,
-            Math.sin(angle) * radius);
-        pathData.push(t, random());
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('pathData', new THREE.Float32BufferAttribute(pathData, 2));
-    const material = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: {
-            tint: { value: new THREE.Color(color) },
-            observer: { value: new THREE.Vector3() },
-            strength: { value: 0 },
-            pathReveal: { value: 1 },
-            pixelRatio: { value: 1 },
-            clock: twinkleTime,
-        },
-        vertexShader: `
-            uniform float pixelRatio;
-            attribute vec2 pathData;
-            varying vec2 path;
-            varying vec3 localPoint;
-            void main() {
-                path = pathData;
-                localPoint = position;
-                vec4 view = modelViewMatrix * vec4(position, 1.0);
-                gl_PointSize = (3.8 + 13.0 * pow(path.y, 5.0)) * pixelRatio * projectionMatrix[1][1] * 27.0 / -view.z;
-                gl_Position = projectionMatrix * view;
-            }
-        `,
-        fragmentShader: `
-            uniform vec3 tint;
-            uniform vec3 observer;
-            uniform float strength;
-            uniform float pathReveal;
-            uniform float clock;
-            varying vec2 path;
-            varying vec3 localPoint;
-            void main() {
-                float facing = dot(normalize(localPoint.xz), normalize(observer.xz - localPoint.xz));
-                float exposed = mix(0.04, 1.0, smoothstep(-0.32, 0.57, facing));
-                float sections = mix(0.22, 1.0, smoothstep(-0.55, 0.48, sin(path.x * 48.0) + 0.32 * sin(path.x * 130.0)));
-                float onset = smoothstep(path.x - 0.035, path.x + 0.012, pathReveal);
-                float head = exp(-abs(pathReveal - path.x) * 40.0) * (1.0 - smoothstep(0.95, 1.0, pathReveal));
-                float r = length(gl_PointCoord - 0.5) * 2.0;
-                float core = 1.0 - smoothstep(0.10, 0.35, r);
-                float halo = pow(max(0.0, 1.0 - r), 2.4) * 0.62;
-                float key = fract(floor(path.x * 49.0) * 0.618);
-                vec3 colored = mix(vec3(1.0, 0.12, 0.47), vec3(0.12, 0.65, 1.0), smoothstep(0.27, 0.67, key));
-                vec3 lamp = mix(colored, tint, smoothstep(0.78, 0.98, key));
-                float pulse = 0.76 + 0.24 * sin(clock * 2.1 - path.x * 32.0);
-                gl_FragColor = vec4(mix(tint, lamp, 0.86),
-                    (core + halo) * exposed * onset * sections * strength * (pulse + head));
-                #include <tonemapping_fragment>
-                #include <colorspace_fragment>
-            }
-        `,
+    const points = Array.from({ length: 145 }, (_, i) => {
+        const t = i / 144;
+        const level = .054 + .875 * t;
+        const angle = routeAngle(level);
+        const radius = crownRadius(level) * .962 + .26 + Math.sin(angle * 2.0) * .07;
+        return new THREE.Vector3(Math.cos(angle) * radius,
+            (level - .5) * treeHeight + .18 * Math.sin(angle * 1.63), Math.sin(angle) * radius);
     });
-    return new THREE.Points(geometry, material);
+    const path = new THREE.CatmullRomCurve3(points);
+    const route = new THREE.Group();
+    const uniforms = {
+        tint: { value: new THREE.Color(color) },
+        strength: { value: 0 },
+        pathReveal: { value: 1 },
+    };
+    for (const [radius, alpha, shell] of [[.069, .94, 0], [.152, .18, 1]]) {
+        const material = new THREE.ShaderMaterial({
+            transparent: true, depthTest: true, depthWrite: false,
+            blending: shell ? THREE.AdditiveBlending : THREE.NormalBlending,
+            uniforms: { ...uniforms, alpha: { value: alpha }, shell: { value: shell } },
+            vertexShader: `
+                varying vec2 routeUv;
+                varying vec3 n;
+                varying vec3 view;
+                void main() {
+                    routeUv = uv;
+                    n = normalize(normalMatrix * normal);
+                    vec4 p = modelViewMatrix * vec4(position, 1.0);
+                    view = normalize(-p.xyz);
+                    gl_Position = projectionMatrix * p;
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 tint;
+                uniform float strength;
+                uniform float pathReveal;
+                uniform float alpha;
+                uniform float shell;
+                varying vec2 routeUv;
+                varying vec3 n;
+                varying vec3 view;
+                void main() {
+                    float reveal = 1.0 - smoothstep(pathReveal, pathReveal + .04, routeUv.x);
+                    float ends = smoothstep(0.0, .013, routeUv.x) * (1.0 - smoothstep(.98, 1.0, routeUv.x));
+                    float soft = mix(1.0, smoothstep(.02, .78, dot(normalize(n), normalize(view))), shell);
+                    gl_FragColor = vec4(tint, strength * reveal * ends * alpha * soft);
+                    #include <tonemapping_fragment>
+                    #include <colorspace_fragment>
+                }
+            `,
+        });
+        route.add(new THREE.Mesh(new THREE.TubeGeometry(path, 195, radius, 8, false), material));
+    }
+    route.userData.light = uniforms;
+    return route;
 }
 
 function createGroundLights() {
@@ -324,7 +395,7 @@ function createGroundLights() {
         const radius = 3.1 + ring * 2.55 + (random() - 0.5) * (0.60 + ring * 0.14);
         positions.push(Math.cos(a) * radius, -CONFIG.particles.treeHeight / 2 - 0.96 + random() * 0.095,
             Math.sin(a) * radius);
-        tint.set(i % 6 === 0 ? 0xf9d3cb : 0xc38df5).multiplyScalar(0.35 + random() * 0.65);
+        tint.set(i % 6 === 0 ? 0xf9d3cb : 0xc38df5).multiplyScalar((0.29 + random() * 0.55) * (0.52 + 0.48 * Math.max(0, Math.sin(a))));
         colors.push(tint.r, tint.g, tint.b);
     }
     const geometry = new THREE.BufferGeometry();
@@ -453,18 +524,15 @@ export function updateStar(dt) {
     if (!reduceMotion.matches) twinkleTime.value = clock.elapsedTime;
     refreshPoints(ornaments);
     if (lightRoute) {
-        const uniforms = lightRoute.material.uniforms;
-        uniforms.observer.value.copy(camera.position);
-        mainGroup.worldToLocal(uniforms.observer.value);
+        const uniforms = lightRoute.userData.light;
         const opacity = STATE.mode === 'TREE' ? (STATE.opening?.reveal ?? 1) : .29;
         uniforms.strength.value = THREE.MathUtils.damp(uniforms.strength.value, opacity, 5, dt);
         lightRoute.visible = uniforms.strength.value > 0.003;
         uniforms.pathReveal.value = STATE.opening?.light ?? 1;
         openingLight.value = uniforms.pathReveal.value;
-        uniforms.pixelRatio.value = renderer.getPixelRatio();
         const coverage = foliage.material.uniforms.coverage;
         const target = STATE.mode === 'TREE'
-            ? THREE.MathUtils.smoothstep(STATE.opening?.gather ?? 1, 0.45, 1) * 0.68 * (STATE.opening?.foliage ?? 1) : 0;
+            ? THREE.MathUtils.smoothstep(STATE.opening?.gather ?? 1, 0.45, 1) * (STATE.opening?.foliage ?? 1) : 0;
         coverage.value = reduceMotion.matches ? target : THREE.MathUtils.damp(coverage.value, target, 4.5, dt);
         foliage.visible = coverage.value > 0.003;
     }

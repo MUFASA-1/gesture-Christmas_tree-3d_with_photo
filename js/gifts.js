@@ -58,7 +58,7 @@ function arrangeClusterGifts(seed) {
                 z: z + (random() - 0.5) * 0.16,
                 y: 0, turn, size: nominalSize, height: 0,
                 color: wrapping[(slot * 3 + cluster) % wrapping.length],
-                shade: cluster === 2 ? 0.63 + random() * 0.10 : 0.91 + random() * 0.11,
+                shade: cluster === 2 ? 0.49 + random() * 0.16 : 0.75 + random() * 0.22,
             };
             const extentX = (Math.abs(Math.cos(turn)) + 0.88 * Math.abs(Math.sin(turn))) / 2;
             const extentZ = (Math.abs(Math.sin(turn)) + 0.88 * Math.abs(Math.cos(turn))) / 2;
@@ -87,7 +87,7 @@ function arrangeClusterGifts(seed) {
 function makeFloorGlow() {
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(21.5, 17.2), new THREE.MeshBasicMaterial({
         color: 0xe8bf86, map: glowTexture(),
-        transparent: true, opacity: 0.52, depthWrite: false,
+        transparent: true, opacity: 0.42, depthWrite: false,
     }));
     glow.rotation.x = -Math.PI / 2;
     glow.position.set(0, -0.045, 1.2);
@@ -108,7 +108,7 @@ export function createGifts() {
     const shadowGeo = new THREE.PlaneGeometry(1, 1);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadows = new THREE.InstancedMesh(shadowGeo, new THREE.MeshBasicMaterial({
-        map: contactShadowTexture(), transparent: true, opacity: 0.48, depthWrite: false,
+        map: contactShadowTexture(), transparent: true, opacity: crown ? 0.68 : 0.48, depthWrite: false,
     }), groundCount);
     const boxes = new THREE.InstancedMesh(cube, wrap, specs.length);
     const ribbons = new THREE.InstancedMesh(cube, ribbon, specs.length * 2);

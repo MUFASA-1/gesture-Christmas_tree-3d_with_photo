@@ -117,10 +117,10 @@ export class Particle {
         else if (opening && !this.isDust) size *= opening.reveal;
         else if (this.isDust) size *= mode === 'TREE' ? 0 : 0.88 + 0.22 * Math.sin(time * 0.9 + this.phase);
         else if (isFocused) size = 4.5;
-        else if (isPhoto && mode === 'SCATTER') size *= this.featureAnchor ? 0.88 : 1.75;
+        else if (isPhoto && mode === 'SCATTER' && !this.featureAnchor) size *= CONFIG.photoFrame.secondary / CONFIG.photoFrame.unit;
         else if (isDecoration && mode !== 'TREE') size *= 1.03;
         else if (!isPhoto && mode !== 'TREE') size *= CONFIG.colors.crown ? 0.83 : 0.69;
-        if (isPhoto && CONFIG.colors.crown && !this.featureAnchor) {
+        if (isPhoto && !this.featureAnchor) {
             const stowed = mode === 'TREE';
             if (stowed) size = 0;
             this.mesh.userData.photo.interactive = !stowed;

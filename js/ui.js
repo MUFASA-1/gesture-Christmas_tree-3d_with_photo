@@ -48,6 +48,10 @@ export function initUI() {
         element.hidden = !line;
     }
     document.body.dataset.style = CONFIG.activeStyle ?? 'classic';
+    const frame = CONFIG.photoFrame;
+    for (const [key, value] of Object.entries({ paper: frame.paper, trim: frame.trim, edge: frame.photoEdge })) {
+        document.body.style.setProperty('--photo-frame-' + key, value);
+    }
 
     statusEl = document.getElementById('status-info');
     debugEl = document.getElementById('debug-info');

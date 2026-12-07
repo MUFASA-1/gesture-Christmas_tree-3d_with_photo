@@ -94,12 +94,11 @@ function drawOpenPhoto(ctx) {
         const photo = image.getBoundingClientRect();
         const style = getComputedStyle(frame);
         const imageStyle = getComputedStyle(image);
-        const purple = document.body.dataset.style === 'purple';
         ctx.save();
         ctx.globalAlpha = Number(style.opacity);
-        ctx.shadowColor = 'rgba(0,0,0,.45)';
-        ctx.shadowBlur = purple ? 36 : 50;
-        ctx.shadowOffsetY = purple ? 16 : 18;
+        ctx.shadowColor = 'rgba(25,8,36,.50)';
+        ctx.shadowBlur = 36;
+        ctx.shadowOffsetY = 16;
         ctx.beginPath();
         ctx.roundRect(box.x, box.y, box.width, box.height, parseFloat(style.borderTopLeftRadius));
         ctx.fillStyle = style.backgroundColor;

@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
-export const CARD_SIZE = 1.4;
-export const CARD_PAPER = '#F6F0E4';
-const INSET = 0.07;
+export const CARD_SIZE = CONFIG.photoFrame.unit;
 const EDGE = 0.009;
 const half = CARD_SIZE / 2;
 const corner = 0.06;
@@ -37,8 +35,8 @@ export function contactShadowTexture() {
 }
 
 export function createPhotoCard(texture, aspect) {
-    const crown = CONFIG.colors.crown;
-    const available = CARD_SIZE - (crown ? 0.045 : INSET) * 2;
+    const frame = CONFIG.photoFrame;
+    const available = CARD_SIZE - frame.inset * 2;
     const width = available * Math.min(1, aspect);
     const height = available * Math.min(1, 1 / aspect);
     const makeMesh = (geometry, properties) => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
@@ -49,11 +47,11 @@ export function createPhotoCard(texture, aspect) {
     shadow.position.set(0, -0.035, -0.03);
     shadow.scale.setScalar(CARD_SIZE * 1.12);
 
-    const trim = makeMesh(paperGeometry, { color: crown ? '#ac829d' : '#E8C88A' });
-    const paper = makeMesh(paperGeometry, { color: crown ? '#59405d' : CARD_PAPER });
+    const trim = makeMesh(paperGeometry, { color: frame.trim });
+    const paper = makeMesh(paperGeometry, { color: frame.paper });
     paper.scale.setScalar(0.992);
     paper.position.z = 0.001;
-    const edge = makeMesh(plane, { color: '#000', opacity: 0.10, depthWrite: false });
+    const edge = makeMesh(plane, { color: frame.photoEdge, opacity: 0.35, depthWrite: false });
     edge.position.z = 0.02;
     edge.scale.set(width + EDGE * 2, height + EDGE * 2, 1);
     const photo = makeMesh(plane, { map: texture });
@@ -68,6 +66,6 @@ export function createPhotoCard(texture, aspect) {
 export function setPhotoCardOpacity(card, opacity) {
     const [shadow, trim, paper, edge, photo] = card.children;
     shadow.material.opacity = 0.45 * opacity;
-    edge.material.opacity = 0.10 * opacity;
+    edge.material.opacity = 0.35 * opacity;
     trim.material.opacity = paper.material.opacity = photo.material.opacity = opacity;
 }

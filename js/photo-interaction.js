@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CONFIG, STATE } from './config.js';
+import { STATE } from './config.js';
 import { camera, mainGroup, renderer, setCardFraming, settledCardCamera } from './scene.js';
 import { particleSystem } from './particle.js';
 import { updateDwell } from './hand-tracking.js';
@@ -67,7 +67,6 @@ function screenBounds(mesh, viewCamera) {
 }
 
 function photoTransition(target) {
-    if (!CONFIG.colors.crown) return null;
     return {
         start: screenBounds(target, camera),
         end: () => screenBounds(target, settledCardCamera()),

@@ -22,7 +22,7 @@ function fitTitle() {
     measure.font = '400 100px ' + style.fontFamily;
     const ratio = measure.measureText(title.textContent).width / 100;
     const size = CONFIG.colors.crown
-        ? Math.min(innerWidth * 0.48 / ratio, innerHeight * 0.077, 64)
+        ? Math.min(innerWidth * 0.266 / ratio, innerHeight * 0.060, 46)
         : Math.min(innerWidth * 0.5 / ratio, innerHeight * 0.14);
     panel.style.setProperty('--title-size', size + 'px');
 }
@@ -30,7 +30,8 @@ function fitTitle() {
 export function contentLayout(withPhoto) {
     const width = innerWidth;
     const height = innerHeight;
-    const top = panel.getBoundingClientRect().bottom + Math.max(10, height * 0.016);
+    const top = panel.getBoundingClientRect().bottom + (CONFIG.colors.crown
+        ? Math.max(25, height * 0.046) : Math.max(10, height * 0.016));
     // 自动隐藏的工具栏不占取景空间，树根保留一小段地平线留白。
     const portrait = width < height;
     const bottom = height * (CONFIG.colors.crown ? (portrait ? 0.91 : 0.94) : (withPhoto ? 0.90 : 0.92));
@@ -38,12 +39,12 @@ export function contentLayout(withPhoto) {
     const centerY = top + areaHeight / 2;
     if (CONFIG.colors.crown) {
         const treeCenterX = width * (withPhoto && !portrait ? 0.385 : 0.5);
-        const treeWidth = width * (withPhoto && !portrait ? 0.58 : 0.98);
+        const treeWidth = width * (portrait ? 0.94 : withPhoto ? 0.58 : 0.98);
         const photoCenterX = width * (portrait ? 0.789 : 0.755);
-        const photoCenterY = portrait ? height * 0.892 : centerY;
-        const photoWidth = Math.min(width * (portrait ? 0.33 : 0.23), height * 0.38);
+        const photoCenterY = portrait ? height * 0.900 : centerY;
+        const photoWidth = Math.min(width * (portrait ? 0.34 : 0.23), height * 0.38);
         const photoHeight = portrait ? height * 0.18 : areaHeight * 0.70;
-        return { centerY: centerY - height * (portrait ? 0.06 : 0.068),
+        return { centerY: centerY - height * (portrait ? 0.035 : 0.050),
             treeCenterX, areaHeight, treeWidth, photoWidth, photoHeight, photoCenterX, photoCenterY };
     }
 
