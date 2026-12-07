@@ -14,17 +14,17 @@ let sleighParts;
 const bursts = {};
 let fireworks = true;
 
-// Coordinates in the 920 × 380 sleigh sprite. The runners are part of the fixed layer.
+// Coordinates in the 920 × 488 sleigh sprite. The runners are part of the fixed layer.
 const joints = [
     { pivot: [365, 213], box: [349, 188, 104, 57], outline: [[352, 194], [371, 191],
         [400, 194], [413, 200], [433, 199], [448, 207], [444, 221], [432, 234],
         [411, 240], [381, 239], [352, 228]] },
-    { pivot: [662, 255], box: [523, 238, 168, 105], outline: [[671, 240], [690, 252],
-        [668, 273], [626, 282], [604, 318], [552, 341], [524, 332], [541, 308],
-        [575, 282], [586, 253], [617, 246]] },
-    { pivot: [799, 259], box: [770, 247, 113, 94], outline: [[772, 258], [804, 247],
-        [829, 257], [880, 267], [881, 288], [863, 318], [827, 338], [782, 337],
-        [785, 309], [811, 293], [817, 278], [774, 276]] },
+    { pivot: [653, 310], box: [523, 295, 164, 126], outline: [[626, 299], [670, 299],
+        [684, 320], [674, 337], [645, 350], [620, 352], [592, 376], [569, 407],
+        [535, 419], [527, 407], [534, 391], [575, 353], [592, 324]] },
+    { pivot: [813, 306], box: [770, 291, 118, 107], outline: [[773, 309], [801, 292],
+        [831, 293], [883, 298], [884, 323], [873, 350], [846, 382], [818, 392],
+        [777, 393], [772, 373], [791, 355], [811, 337], [818, 320], [782, 323]] },
 ];
 
 function liftLights(ctx) {
@@ -51,9 +51,9 @@ function outlinePath(ctx, outline) {
 function prepareSleigh(image) {
     const body = document.createElement('canvas');
     body.width = 920;
-    body.height = 380;
+    body.height = 488;
     const ctx = body.getContext('2d');
-    ctx.drawImage(image, 0, 184, 1840, 760, 0, 0, 920, 380);
+    ctx.drawImage(image, 0, 184, 1840, 976, 0, 0, body.width, body.height);
     liftLights(ctx);
     sleighParts = joints.map(({ box: [x, y, w, h], pivot, outline }) => {
         const part = document.createElement('canvas');
@@ -312,16 +312,17 @@ function drawWhip(ctx, x, y, phase) {
 }
 
 function drawSleigh(ctx, width, height, t) {
-    const spriteWidth = Math.min(width * .47, height * .52);
-    const x = -spriteWidth + t * (width + spriteWidth * 2);
     const portrait = width < height;
-    const y = height * (portrait ? .153 : .158) + Math.sin(t * Math.PI) * height * .012;
+    const spriteWidth = Math.min(width * .42, height * .24);
+    const margin = width * .032;
+    const x = margin + t * (width - 2 * margin - spriteWidth);
+    const y = height * (portrait ? .084 : .070) - Math.sin(t * Math.PI) * height * .008;
     const stride = t * Math.PI * 17;
     const phase = (t * 2.75 + .06) % 1;
     const angle = -.50 * Math.sin(Math.PI * phase) ** 2 + .20 * Math.sin(phase * Math.PI * 2);
     ctx.globalCompositeOperation = 'screen';
     ctx.globalAlpha = Math.min(t * 10, (1 - t) * 10, 1) * .97;
-    ctx.translate(x, y - spriteWidth * .207 + Math.sin(stride) * spriteWidth * .012);
+    ctx.translate(x, y + Math.sin(stride) * spriteWidth * .012);
     ctx.scale(spriteWidth / 920, spriteWidth / 920);
     ctx.drawImage(sleighTexture, 0, 0);
     drawJoint(ctx, sleighParts[0], angle);
