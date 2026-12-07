@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<!-- Adapted from JustPlayinger/starlit-christmas, commit 9dcd940. https://github.com/JustPlayinger/starlit-christmas
+MIT License
+
+Copyright (c) 2026 JustPlayinger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="光从星环升起，点亮一棵粉紫圣诞树。点屏幕，可以让星光散开或聚拢。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="冬夜星环 · 粉紫圣诞树">
+<meta property="og:description" content="送你一棵会亮灯、会散成星尘的圣诞树。">
+<meta property="og:url" content="https://mufasa-1.github.io/gesture-Christmas_tree-3d_with_photo/winter-rings/">
+<meta property="og:image" content="https://mufasa-1.github.io/gesture-Christmas_tree-3d_with_photo/winter-rings/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>冬夜星环 · 粉紫圣诞树</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#060413;color:#f6e5c4;font-family:"Microsoft YaHei",sans-serif}#scene{width:100%;height:100%;display:block}#copy{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}.tools{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:7px;padding:9px;background:#0b101bd9;border:1px solid #d9be7d30;border-radius:14px;backdrop-filter:blur(18px);transition:opacity .4s;max-width:96vw;z-index:3}.tools button,.tools select{font:12px "Microsoft YaHei",sans-serif;color:#e6d7b9;border:0;border-radius:7px;padding:10px 12px;white-space:nowrap;background:#ffffff09;cursor:pointer}.tools button:hover{background:#d6ae5030}.tools .primary{background:#d7b97b;color:#17130b}.clean .tools{opacity:0;pointer-events:none}.hint{position:absolute;top:20px;left:22px;font-size:11px;letter-spacing:2px;color:#a99d85;transition:opacity .5s;pointer-events:none}.clean .hint{opacity:0}#status{position:absolute;left:50%;top:30px;transform:translateX(-50%);font-size:12px;color:#f8dfaa;pointer-events:none}dialog{background:#0c111b;color:#e9d8b4;border:1px solid #9e8450;padding:25px;max-width:90vw;border-radius:12px}dialog input{display:block;width:290px;max-width:100%;padding:12px;margin:15px 0;background:#03070d;color:#fff0cf;border:1px solid #6e6046}dialog button{padding:10px 22px;background:#dfc287;border:0;border-radius:5px;cursor:pointer}#fallback{display:none;position:absolute;inset:35% 10%;text-align:center;line-height:2}@media(max-width:600px){.tools{bottom:12px;gap:3px;padding:6px}.tools button,.tools select{font-size:10px;padding:9px 7px}.hint{font-size:9px;left:16px}}
+.scene-actions{display:flex;gap:7px;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));padding:7px 10px;background:#1a142b99;border:1px solid #e8bdf256;border-radius:20px;color:#f2dcee;font:11px system-ui,sans-serif;z-index:4;background:transparent;padding:0;border:0}.scene-actions button{min-height:38px;padding:7px 12px;background:#1a142bce;border:1px solid #e8bdf256;border-radius:20px;color:#f2dcee;font:12px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}.scene-actions button:focus-visible{outline:2px solid #ffd2ee;outline-offset:3px}body:not(.clean) .scene-actions{bottom:78px}</style>
+</head>
+<body class="clean">
+<canvas id="scene" aria-label="旋转的粉紫星光粒子圣诞树"></canvas><canvas id="copy" aria-hidden="true"></canvas>
+<div id="status" role="status" aria-live="polite"></div>
+<div class="tools" aria-label="作品控制">
+<button id="replay" class="primary">重播开场</button><button id="edit">祝福语</button><select id="theme" aria-label="配色"><option value="gold">粉紫梦幻</option><option value="ice">冰雪蓝</option></select><button id="full">全屏</button><button id="hide">纯净画面</button>
+</div>
+<div class="scene-actions"><button id="skip" type="button" hidden>跳过开场</button><button id="scatter" type="button" aria-pressed="false">散开</button><button type="button" class="reveal-tools" aria-label="显示或隐藏选项">选项</button></div><dialog id="editor"><form method="dialog"><label for="wish">写下你的祝福（最多 24 字）</label><input id="wish" maxlength="24" value="圣诞快乐"><button>保存</button></form></dialog>
+<div id="fallback">此浏览器未能启用 WebGL。<br>请用开启硬件加速的 Chrome 或 Edge 打开本文件。</div>
+<script>
+'use strict';
+const overlayMode=new URLSearchParams(location.search).get('overlay')==='1';
+if(overlayMode){document.documentElement.style.background='transparent';document.body.style.background='transparent';document.querySelector('.tools').style.display='none';}
+const canvas=document.querySelector('#scene'),copy=document.querySelector('#copy'),ctx=copy.getContext('2d');
+const gl=canvas.getContext('webgl',{alpha:overlayMode,antialias:false,preserveDrawingBuffer:true});
+if(!gl){document.querySelector('#fallback').style.display='block';throw new Error('WebGL unavailable');}
+const vs=`
+attribute vec3 aPos;attribute vec3 aMeta;
+uniform float uTime,uAspect,uIntro,uSpread,uDpr;uniform vec2 uPointer;
+varying vec3 vColor;varying float vAlpha;varying float vType;
+float hash(float n){return fract(sin(n)*43758.5453);}
+void main(){
+float t=uTime;float kind=aMeta.x;float seed=aMeta.y;float size=aMeta.z;vec3 p=aPos;
+float tilt=(uAspect<.8?.245:.35)+uPointer.y*.03;
+float camera=(uAspect<.8?8.9:11.9)+.06*sin(t*.21);
+float focal=(uAspect<.8?1.66:2.19);
+float spread=0.;
+float entrance=1.;
+if(kind<2.5){
+float angle=t*.135+uPointer.x*.13;float c=cos(angle),s=sin(angle);p.xz=mat2(c,-s,s,c)*p.xz;
+if(uIntro<1.){
+    float height=clamp((aPos.y+2.30)/4.70,0.,1.);
+    if(kind>.5&&kind<1.5){
+        float ignition=.23+height*.48;
+        entrance=smoothstep(ignition,ignition+.06,uIntro);
+        float glint=(uIntro-ignition-.045)*22.;
+        entrance*=1.+.25*exp(-glint*glint);
+    }else{
+        float arrival=.075+height*.42+seed*.055;
+        float gather=smoothstep(arrival,arrival+.17,uIntro);
+        float ring=1.2+hash(seed*182.12)*3.1;
+        float sweep=atan(p.z,p.x)+.75+seed*.95+gather*.86;
+        vec3 nearby=vec3(cos(sweep)*ring,-2.40+hash(seed*64.53)*.28,sin(sweep)*ring);
+        p=mix(nearby,p,gather);
+        p.y+=sin(gather*3.14159)*(.18+seed*.41);
+        entrance=smoothstep(arrival-.027,arrival+.035,uIntro)*mix(.57,1.,gather);
+    }
+}
+p.y+=sin(t*.8+seed*40.)*.012;
+if(uSpread>0.){
+    float key=seed*2671.41+kind*231.17;
+    float lane=hash(key+8.2);
+    float side=hash(key+19.3)*2.0-1.0;
+    float drift=sin(t*.39+seed*21.)*.036;
+    float loose=step(.73,lane);
+    float sidestep=side*.93+drift;
+    float ribbon=sin(side*2.18)*.52-.15;
+    float width=.27+.14*(1.0-abs(side));
+    float height=ribbon+(hash(key+3.8)+hash(key+42.1)-1.0)*width;
+    height=mix(height,hash(key+67.4)*1.53-.90,loose);
+    float z=(hash(key+1.6)-.51)*6.7;
+    float distance=(camera-z)/focal;
+    float y=height*distance;
+    vec3 destination=vec3(sidestep*distance*uAspect,
+        y*cos(tilt)+z*sin(tilt),z*cos(tilt)-y*sin(tilt));
+    float delay=(1.0-seed)*.19;
+    spread=smoothstep(delay,.90+delay*.46,uSpread);
+    if(kind>.5&&kind<1.5)spread*=step(.80,lane);
+    p=mix(p,destination,spread);
+}
+}else if(kind<3.5){
+    p.y=mod(aPos.y-t*(.25+seed*.34)+6.,12.)-6.;
+    p.x+=sin(t*.35+seed*60.)*.18;
+    entrance=mix(.52,1.,smoothstep(.15,.65,uIntro));
+}else if(kind<4.5){
+    float radius=length(p.xz);
+    float a=t*(.013+max(0.,1.-radius*.12)*.013);
+    p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
+    float wave=.018+radius*.019;
+    entrance=smoothstep(wave,wave+.094,uIntro);
+    float glint=(uIntro-wave-.066)*16.;
+    entrance*=1.+.40*exp(-glint*glint);
+}
+float yy=p.y*cos(tilt)-p.z*sin(tilt);float zz=p.y*sin(tilt)+p.z*cos(tilt);
+float depth=camera-zz;if(depth<1.2){gl_Position=vec4(3.,3.,0.,1.);gl_PointSize=1.;return;}
+float scale=focal/depth;
+float lift=uAspect<.8?.040:.135;
+vec2 pos=vec2(p.x/uAspect,yy)*scale+vec2(0.,lift);
+gl_Position=vec4(pos,0.,1.);gl_PointSize=clamp(size*(11./depth)*uDpr,.8,27.);
+float flicker=.72+.28*sin(t*(1.2+seed*3.)+seed*130.);
+vAlpha=flicker;vType=kind;
+if(kind<.5){vColor=mix(vec3(.36,.13,.59),vec3(.92,.74,.94),seed*seed);vAlpha*=.66*mix(.61,1.,smoothstep(-1.,1.6,p.z));}
+else if(kind<1.5){vColor=mix(vec3(.95,.59,.91),vec3(1.,.93,.89),seed);vAlpha*=.94*mix(.25,1.,smoothstep(-.55,.68,p.z));}
+else if(kind<2.5){vColor=mix(vec3(.98,.50,.81),vec3(1.,.91,.77),step(.39,seed));vAlpha=.8;}
+else if(kind<3.5){vColor=mix(vec3(.67,.65,.92),vec3(1.,.94,1.),seed);vAlpha*=.44+seed*.46;}
+else if(kind<4.5){vColor=mix(vec3(1.,.63,.95),vec3(.66,.43,.99),smoothstep(1.5,14.,length(p.xz)));vAlpha*=.83;}
+else{vColor=vec3(.72,.66,.92);vAlpha*=.62;}
+vAlpha*=entrance;
+vColor=mix(vColor,mix(vec3(.53,.31,.92),vec3(1.,.72,.87),seed),spread*.55);
+if(kind>.5&&kind<1.5)vAlpha*=mix(1.,.47,uSpread*(1.0-spread));
+}`;
+const fs=`precision mediump float;varying vec3 vColor;varying float vAlpha;varying float vType;uniform float uIce;
+void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;if(r>1.)discard;
+float core=exp(-r*r*17.);float halo=exp(-r*r*5.)*.23;float cross=pow(max(0.,1.-abs(q.x)*30.),8.)*exp(-abs(q.y)*12.)*.15+pow(max(0.,1.-abs(q.y)*30.),8.)*exp(-abs(q.x)*12.)*.15;
+vec3 color=mix(vColor,vec3(vColor.b*.55+vColor.r*.25,vColor.r*.72+vColor.g*.3,vColor.r),uIce);
+gl_FragColor=vec4(color,(core+halo+cross)*vAlpha);}`;
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+let randState=251225;function random(){randState=(Math.imul(1664525,randState)+1013904223)>>>0;return randState/4294967296;}
+const positions=[],meta=[];function add(x,y,z,type,size){positions.push(x,y,z);meta.push(type,random(),size);}
+// Whorls of individual branches create a fir silhouette, rather than a solid cone.
+const mobileGPU=matchMedia('(pointer:coarse)').matches;
+for(let tier=0;tier<17;tier++){
+ const h=tier/17,y=-2.25+h*4.5,radius=1.85*Math.pow(1-h,.88)+.03;
+ for(let branch=0;branch<13;branch++){
+  const angle=branch/13*Math.PI*2+tier*2.399;
+  for(let j=0;j<(mobileGPU?46:76);j++){
+   const f=Math.pow(random(),.55),spread=(random()-.5)*.37;
+   const a=angle+spread*(.3+f),r=radius*f;
+   add(Math.cos(a)*r,y+.34*(1-f)+(random()-.5)*.1,Math.sin(a)*r,0,1.5+random()*3.25);
+  }
+ }
+}
+// Three fine, braided helices of warm light.
+for(let i=0;i<6200;i++){
+ const h=i/6200,a=h*Math.PI*2*5.5+.23,r=1.97*Math.pow(1-h,.88)+.035;
+ const jitter=(random()+random()-1)*.061;
+ add(Math.cos(a+jitter)*(r+jitter),-2.25+h*4.8+jitter,Math.sin(a+jitter)*(r+jitter),1,1.6+random()*4.5);
+}
+for(let i=0;i<280;i++){
+ const h=random()*.95,a=random()*Math.PI*2,r=1.88*Math.pow(1-h,.88);
+ add(Math.cos(a)*r,-2.25+h*4.5,Math.sin(a)*r,2,5+random()*9);
+}
+for(let i=0;i<(mobileGPU?1050:1900);i++){
+ const near=i%4===0;
+ add((random()-.5)*28,(random()-.5)*12,near?1.5+random()*4.3:-4.5-random()*8,3,
+   near?3.6+random()*6.4:1.7+random()*3.7);
+}
+for(let i=0;i<(mobileGPU?2400:4500);i++){
+ const a=random()*Math.PI*2,r=random()**.59*14.6;
+ add(Math.cos(a)*r,-2.47+random()*.075,Math.sin(a)*r,4,1.2+random()*3.0);
+}
+const ringPoints=mobileGPU?410:740;
+for(let ring=0;ring<14;ring++)for(let i=0;i<ringPoints;i++){
+ const a=i/ringPoints*Math.PI*2+(random()-.5)*.016;
+ const r=1.66+ring*.88+(random()+random()-1)*(.24+ring*.029)+Math.sin(a*3+ring)*(.06+ring*.015);
+ add(Math.cos(a)*r,-2.44+random()*.043,Math.sin(a)*r,4,2.2+random()*3.9+(random()>.986?4.9:0));
+}
+for(let i=0;i<1400;i++)add((random()-.5)*47,(random()-.5)*18,-6-random()*17,5,1.15+random()*3.1);
+for(const [name,data] of [['aPos',positions],['aMeta',meta]]){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,0,0);}
+const uniforms={};for(const n of ['uTime','uAspect','uIntro','uSpread','uDpr','uPointer','uIce'])uniforms[n]=gl.getUniformLocation(program,n);
+gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(overlayMode)gl.clearColor(0,0,0,0);else gl.clearColor(.017,.010,.033,1);
+const openingDuration=4.8;
+let start=performance.now(),paused=false,lastTime=0,pauseAt=0,ice=false,wish=makeWish(),pointer=[0,0];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let frame;
+let spread=0, spreadTarget=0, spreadFrom=0, spreadStart=0;
+const scatterButton=document.getElementById('scatter');
+const skipButton=document.getElementById('skip');
+function positionSpread(now){
+    const t=reduce.matches?1:Math.min(1,Math.max(0,(now-spreadStart)/1550));
+    const eased=t*t*(3-2*t);
+    spread=spreadFrom+(spreadTarget-spreadFrom)*eased;
+    return t<1;
+}
+function setSpread(target){
+    if(target===spreadTarget)return;
+    if(target && lastTime<openingDuration)finishOpening();
+    const now=performance.now();
+    positionSpread(now);
+    spreadFrom=spread;
+    spreadTarget=target;
+    spreadStart=now;
+    scatterButton.setAttribute('aria-pressed',String(Boolean(target)));
+    scatterButton.textContent=target?'聚拢':'散开';
+    queueFrame();
+}
+scatterButton.addEventListener('click',()=>setSpread(1-spreadTarget));
+canvas.addEventListener('click',()=>setSpread(1-spreadTarget));
+skipButton.addEventListener('click',()=>{
+    finishOpening();
+    scatterButton.focus({preventScroll:true});
+});
+function finishOpening(){
+    if(paused)pauseAt=openingDuration;
+    else start=performance.now()-openingDuration*1000;
+    queueFrame();
+}
+function queueFrame(){if(frame===undefined)frame=requestAnimationFrame(draw);}
+function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*d);canvas.height=Math.round(innerHeight*d);copy.width=canvas.width;copy.height=canvas.height;gl.viewport(0,0,canvas.width,canvas.height);queueFrame();}
+addEventListener('resize',resize);resize();
+function ease(a,b,t){let v=Math.min(1,Math.max(0,(t-a)/(b-a)));return v*v*(3-2*v);}
+function makeWish(){
+ const params=new URLSearchParams(location.search);
+ const message=Array.from(params.get('msg')??'圣诞快乐').slice(0,30).join('');
+ const name=Array.from(params.get('to')??'').slice(0,12).join('');
+ return [message,name].filter(Boolean).join('　·　');
+}
+function lettering(c,w,h,t){
+ const portrait=w/h<.8, scale=Math.min(h/780,w/420);
+ const camera=(portrait?8.9:11.9)+.06*Math.sin(t*.21);
+ const tilt=(portrait?.245:.35)+pointer[1]*.03;
+ const focal=portrait?1.66:2.19;
+ const lift=portrait?.040:.135;
+ const project=y=>h*.5*(1-(y*Math.cos(tilt)*focal/(camera-y*Math.sin(tilt))+lift));
+ const x=w*.5,y=project(2.48),pulse=.90+.1*Math.sin(t*1.48);
+ c.save();
+ function bloom(x,y,r,center,outer){
+  const glow=c.createRadialGradient(x,y,0,x,y,r);
+  glow.addColorStop(0,center);glow.addColorStop(.35,outer);glow.addColorStop(1,'#c989ec00');
+  c.fillStyle=glow;c.fillRect(x-r,y-r,r*2,r*2);
+ }
+ c.globalCompositeOperation='screen';
+ c.globalAlpha=ease(.04,.85,t);
+ c.save();c.translate(x,project(-2.46)+h*.045);c.scale(1,portrait?.29:.26);
+ bloom(0,0,w*(portrait?.72:.47),'#a374e934','#9670dc10');c.restore();
+ bloom(x,project(-2.21),64*scale,'#ffe6f5b9','#d17ff937');
+ const starLight=ease(2.84,3.48,t);
+ const flash=ease(2.98,3.19,t)*(1-ease(3.21,3.72,t));
+ c.globalAlpha=starLight;
+ bloom(x,y,78*scale*pulse,'#fff1e7ed','#d38feb41');
+ bloom(x,y,33*scale,'#fff6f2ff','#e29af86d');
+ if(flash>.01){
+  c.globalAlpha=flash*.48;
+  bloom(x,y,106*scale,'#fff6e7dd','#e195fa51');
+  c.globalAlpha=starLight;
+ }
+ c.save();c.translate(x,y);
+ for(let i=0;i<8;i++){
+  c.save();c.rotate(i*Math.PI/4+Math.sin(t*.43)*.033);
+  const length=(i%2?30:i%4?57:44)*scale*pulse;
+  const grad=c.createLinearGradient(0,0,length,0);
+  grad.addColorStop(0,'#fff5e5ee');grad.addColorStop(.31,'#f5c9f2a7');grad.addColorStop(1,'#f6cdf900');
+  c.fillStyle=grad;c.beginPath();c.moveTo(0,-1.6*scale);
+  c.quadraticCurveTo(length*.22,-.7*scale,length,0);c.quadraticCurveTo(length*.28,.6*scale,0,1.6*scale);c.fill();c.restore();
+ }
+ c.fillStyle='#fff8f1';c.shadowColor='#ff9ddc';c.shadowBlur=21*scale;
+ c.beginPath();for(let i=0;i<10;i++){
+  const a=-Math.PI/2+i*Math.PI/5,r=(i%2?5.1:13.4)*scale;
+  c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+ }c.closePath();c.fill();c.restore();c.restore();
+ c.save();c.globalAlpha=ease(3.62,4.74,t);c.textAlign=portrait?'center':'left';
+ const titleX=portrait?w*.5:w*.10,titleY=h*(portrait?.096:.27);
+ c.fillStyle='#fff1f3';c.shadowColor='#c880d5';c.shadowBlur=13*scale;
+ c.font=`italic ${(portrait?27:35)*scale}px Georgia, serif`;c.fillText('Merry Christmas',titleX,titleY,w*.75);
+ c.shadowBlur=0;c.fillStyle='#e8d2eb';c.font=`${14*scale}px 'Microsoft YaHei', sans-serif`;
+ c.fillText(wish,titleX,titleY+24*scale,w*.77);c.restore();
+}
+function draw(now){
+ frame=undefined;
+ if(document.hidden)return;
+ const t=reduce.matches?openingDuration:paused?pauseAt:Math.max(0,(now-start)/1000);
+ const moving=positionSpread(now);
+ if(moving||(!paused&&!reduce.matches))queueFrame();
+ lastTime=t;
+ const intro=Math.min(1,t/openingDuration);
+ const opening=t<openingDuration;
+ if(skipButton.hidden===opening)skipButton.hidden=!opening;
+ gl.uniform1f(uniforms.uTime,t);gl.uniform1f(uniforms.uIntro,intro);
+ gl.uniform1f(uniforms.uSpread,spread);gl.uniform1f(uniforms.uAspect,canvas.width/canvas.height);
+ gl.uniform1f(uniforms.uDpr,Math.min(devicePixelRatio||1,2));
+ gl.uniform2f(uniforms.uPointer,...pointer);gl.uniform1f(uniforms.uIce,ice?1:0);
+ gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,positions.length/3);
+ ctx.clearRect(0,0,copy.width,copy.height);lettering(ctx,copy.width,copy.height,t);
+}
+function replay(){start=performance.now();paused=false;setSpread(0);queueFrame();}
+function clean(){document.body.classList.toggle('clean');}
+document.querySelector('.reveal-tools').onclick=clean;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueFrame();});
+reduce.addEventListener('change',queueFrame);
+document.querySelector('#replay').onclick=replay;
+document.querySelector('#hide').onclick=clean;document.querySelector('#full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){notice('请使用浏览器 F11 进入全屏');}};
+document.querySelector('#wish').value=wish;document.querySelector('#theme').onchange=e=>{ice=e.target.value==='ice';queueFrame();};document.querySelector('#edit').onclick=()=>document.querySelector('#editor').showModal();document.querySelector('#editor').onclose=()=>{wish=document.querySelector('#wish').value.trim()||'圣诞快乐';queueFrame();};
+addEventListener('pointermove',e=>{if(!reduce.matches)pointer=[e.clientX/innerWidth-.5,e.clientY/innerHeight-.5];});
+addEventListener('keydown',e=>{if(document.querySelector('#editor').open)return;if(e.code==='Space' && !(e.target instanceof HTMLButtonElement)){e.preventDefault();paused=!paused;if(paused)pauseAt=lastTime;else start=performance.now()-pauseAt*1000;queueFrame();}if(e.key.toLowerCase()==='h')clean();if(e.key.toLowerCase()==='r')replay();if(e.key.toLowerCase()==='s')setSpread(1);if(e.key.toLowerCase()==='t')setSpread(0);if(e.key==='Escape')document.body.classList.remove('clean');});
+function notice(s){document.querySelector('#status').textContent=s;
+ setTimeout(()=>{document.querySelector('#status').textContent='';},4500);}
+</script>
+</body>
+</html>
