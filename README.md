@@ -172,7 +172,7 @@ MIT，见 [LICENSE](LICENSE)。
 
 ## 背景素材
 
-紫粉款的烟花纹理取自 Jon Sullivan 的 [Firework.jpg](https://commons.wikimedia.org/wiki/File:Firework.jpg)，来源页标为公有领域。网页使用随仓库发布的本地图片。
+紫粉款的雪橇和四种烟花图由项目用户提供。页面使用仓库中的 WebP 素材，在浏览器端分层播放。
 
 ## 添加音乐
 
